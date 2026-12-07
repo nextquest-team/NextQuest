@@ -16,12 +16,12 @@
   "dependencies": {
     "dotenv": "^16.6.1",
     "drizzle-orm": "^0.45.4",
-    "postgres": "^3.4.9"
+    "postgres": "^3.4.10"
   },
   "devDependencies": {
     "@nextquest/config": "workspace:*",
     "drizzle-kit": "^0.31.11",
-    "eslint": "^10.7.0",
+    "eslint": "^10.16.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   }

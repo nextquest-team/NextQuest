@@ -9,8 +9,8 @@
     "./prettier": "./prettier.config.mjs"
   },
   "devDependencies": {
-    "eslint": "^10.7.0",
-    "eslint-config-prettier": "^10.1.5",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
     "typescript-eslint": "^8.64.0",
     "prettier": "^3.9.10",
     "typescript": "^5.9.3"

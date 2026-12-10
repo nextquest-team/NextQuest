@@ -2,10 +2,18 @@ packages:
   - "apps/*"
   - "packages/*"
 
-onlyBuiltDependencies:
-  - argon2
-  - esbuild
-  - "@parcel/watcher"
+# Depuis pnpm 11, allowBuilds remplace onlyBuiltDependencies (true = script
+# d'install autorise) et strictDepBuilds fait echouer l'install sur un
+# script non decide.
+allowBuilds:
+  argon2: true
+  esbuild: true
+  "@parcel/watcher": true
+
+# Reglages pnpm sortis de .npmrc (pnpm 11+ n'y lit plus que auth et registry).
+engineStrict: true
+autoInstallPeers: true
+shamefullyHoist: false
 
 # Forcer les versions patch sur les transitives flaggees par Dependabot. A
 # revoir periodiquement quand les parents (expo, nuxt, drizzle-kit) sont

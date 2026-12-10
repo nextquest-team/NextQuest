@@ -1,0 +1,352 @@
+# Audit quotidien des dépendances : `pnpm audit --fix=update` met le lockfile à jour DANS les
+# plages déclarées (sans override). Si le résultat passe les garde-fous de
+# .github/scripts/audit-lockfile.mjs, il devient une PR sur la branche fixe fix/audit-lockfile ;
+# les avis qui demandent une majeure ou un override (choix humain) vont dans une issue unique.
+#
+# Trois jobs séparés, pour que le code du dépôt (pnpm, scripts de paquets) ne voie jamais un
+# jeton d'écriture :
+#   1. audit    : lit seulement (contents: read), aucun secret, produit un patch en artefact ;
+#   2. publier  : ne lance ni pnpm ni code du dépôt (git, gh, bash), pousse la PR ;
+#   3. alerte-echec : sinon un cron cassé reste muet (GitHub désactive aussi les crons après
+#      60 jours sans activité sur le dépôt).
+#
+# Mode App : si AUDIT_APP_ID et AUDIT_APP_KEY existent dans l'environnement audit-dependances,
+# la PR est poussée par l'App (la CI se lance seule), approuvée par github-actions puis
+# fusionnée en auto-merge. Sans eux (mode repli), c'est GITHUB_TOKEN qui pousse : la CI attend
+# alors un clic « Approve workflows to run » et une approbation humaine.
+name: Audit des dépendances
+
+on:
+  schedule:
+    - cron: "30 4 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: audit-dependances
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      verdict: ${{ steps.verdict.outputs.verdict }}
+    env:
+      # Ceinture et bretelles avec --ignore-scripts : le lockfile est du contenu non fiable.
+      pnpm_config_ignore_scripts: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      # Pas de cache : rien ici ne doit pouvoir empoisonner celui de la CI.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: ".nvmrc"
+
+      # `pnpm audit` sort en 1 quand il reste des avis : 0 et 1 sont normaux, le reste (réseau,
+      # registre) fait échouer le job au lieu de passer pour « rien à signaler ».
+      - name: Audit avant correction
+        id: avant
+        run: |
+          mkdir -p "$RUNNER_TEMP/sortie"
+          code=0
+          pnpm audit --json > "$RUNNER_TEMP/avant.json" || code=$?
+          if [ "$code" -gt 1 ]; then
+            echo "pnpm audit a échoué (code $code)" >&2
+            exit "$code"
+          fi
+          if [ "$code" -eq 0 ]; then
+            echo "Aucun avis."
+            echo "rien=true" >> "$GITHUB_OUTPUT"
+            echo "rien" > "$RUNNER_TEMP/sortie/verdict"
+          fi
+
+      # --fix=update installe aussi node_modules : d'où --ignore-scripts et --ignore-pnpmfile,
+      # et un job sans secret ni droit d'écriture.
+      - name: Corriger dans les plages déclarées
+        if: steps.avant.outputs.rien != 'true'
+        run: |
+          code=0
+          pnpm audit --fix=update --ignore-scripts --ignore-pnpmfile || code=$?
+          if [ "$code" -gt 1 ]; then
+            echo "pnpm audit --fix=update a échoué (code $code)" >&2
+            exit "$code"
+          fi
+
+      # --fix ajoute les versions corrigées à minimumReleaseAgeExclude : on jette ce changement,
+      # puis on prouve que le lockfile tient sans cette exemption.
+      - name: Vérifier la cohérence du lockfile sans l'exemption
+        if: steps.avant.outputs.rien != 'true'
+        run: |
+          git checkout -- pnpm-workspace.yaml
+          if ! pnpm install --lockfile-only --frozen-lockfile --ignore-scripts --ignore-pnpmfile; then
+            echo "Lockfile incohérent sans minimumReleaseAgeExclude : pas de PR." >&2
+            git checkout -- pnpm-lock.yaml
+            touch "$RUNNER_TEMP/sortie/incoherent"
+          fi
+
+      - name: Audit après correction
+        if: steps.avant.outputs.rien != 'true'
+        run: |
+          code=0
+          pnpm audit --json > "$RUNNER_TEMP/apres.json" || code=$?
+          if [ "$code" -gt 1 ]; then
+            echo "pnpm audit a échoué (code $code)" >&2
+            exit "$code"
+          fi
+
+      - name: Comparer et décider
+        if: steps.avant.outputs.rien != 'true'
+        run: |
+          git show HEAD:pnpm-lock.yaml > "$RUNNER_TEMP/avant.lock"
+          node .github/scripts/audit-lockfile.mjs \
+            "$RUNNER_TEMP/avant.lock" pnpm-lock.yaml \
+            "$RUNNER_TEMP/avant.json" "$RUNNER_TEMP/apres.json" \
+            "$RUNNER_TEMP/sortie"
+          if [ -e "$RUNNER_TEMP/sortie/incoherent" ]; then
+            echo "aucune-pr" > "$RUNNER_TEMP/sortie/verdict"
+            {
+              echo "### Correction automatique abandonnée"
+              echo
+              echo "- le lockfile corrigé n'est pas cohérent sans l'exemption minimumReleaseAgeExclude"
+              echo
+              cat "$RUNNER_TEMP/sortie/resume-issue.md"
+            } > "$RUNNER_TEMP/sortie/resume-issue.tmp"
+            mv "$RUNNER_TEMP/sortie/resume-issue.tmp" "$RUNNER_TEMP/sortie/resume-issue.md"
+          fi
+          if [ "$(cat "$RUNNER_TEMP/sortie/verdict")" = "pr" ]; then
+            git diff --binary -- pnpm-lock.yaml > "$RUNNER_TEMP/sortie/correctif.patch"
+          fi
+
+      - name: Publier le verdict
+        id: verdict
+        run: |
+          echo "verdict=$(cat "$RUNNER_TEMP/sortie/verdict")" >> "$GITHUB_OUTPUT"
+          echo "Verdict : $(cat "$RUNNER_TEMP/sortie/verdict")"
+          [ -f "$RUNNER_TEMP/sortie/resume-issue.md" ] && cat "$RUNNER_TEMP/sortie/resume-issue.md" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: audit-dependances
+          path: ${{ runner.temp }}/sortie
+          retention-days: 1
+
+  publier:
+    name: publier
+    needs: audit
+    # Jamais depuis une autre branche : l'environnement (limité à develop) porte les secrets de l'App.
+    if: needs.audit.outputs.verdict != 'rien' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: audit-dependances
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    env:
+      REPO: ${{ github.repository }}
+      BRANCHE: fix/audit-lockfile
+      RELECTEUR: Jeeiib
+      TITRE_ISSUE: "Vulnérabilités à corriger à la main (audit quotidien)"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: develop
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: audit-dependances
+          path: ${{ runner.temp }}/audit
+
+      # Les secrets ne passent que par l'env de cette étape (ils ne sont pas lisibles dans un `if`).
+      - name: Choisir le mode
+        id: mode
+        env:
+          APP_ID: ${{ secrets.AUDIT_APP_ID }}
+          APP_KEY: ${{ secrets.AUDIT_APP_KEY }}
+        run: |
+          if [ -n "$APP_ID" ] && [ -n "$APP_KEY" ]; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Jeton de l'App
+        id: app
+        if: steps.mode.outputs.app == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.AUDIT_APP_ID }}
+          private-key: ${{ secrets.AUDIT_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Valider le verdict et le patch
+        id: garde
+        env:
+          VERDICT_JOB: ${{ needs.audit.outputs.verdict }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/audit"
+          verdict=$(tr -d '[:space:]' < "$dir/verdict")
+          case "$verdict" in
+            pr|aucune-pr) ;;
+            *) echo "Verdict inattendu : $verdict" >&2; exit 1 ;;
+          esac
+          [ "$verdict" = "$VERDICT_JOB" ] || { echo "Verdict incohérent avec la sortie du job" >&2; exit 1; }
+          echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+          [ "$verdict" = "pr" ] || exit 0
+
+          patch="$dir/correctif.patch"
+          # Uniquement le lockfile, ni mode, ni lien, ni fichier créé ou supprimé.
+          fichiers=$(git apply --numstat "$patch" | cut -f3)
+          [ "$fichiers" = "pnpm-lock.yaml" ] || { echo "Le patch touche autre chose que le lockfile : $fichiers" >&2; exit 1; }
+          if [ -n "$(git apply --summary "$patch")" ]; then
+            echo "Le patch change des modes ou crée/supprime des fichiers" >&2
+            exit 1
+          fi
+          # Mêmes sources hors registre que dans audit-lockfile.mjs (résolutions, valeurs et clés).
+          if grep -E '^\+[[:space:]]*(resolution:.*(tarball:|git\+|github:|https?://|commit:|repo:)|["'"'"']?[^[:space:]]*@(git\+|github:|https?:)|["'"'"']?[^[:space:]:]+["'"'"']?:[[:space:]]+["'"'"']?(git\+|github:|https?://))' "$patch"; then
+            echo "Le patch ajoute une source hors registre" >&2
+            exit 1
+          fi
+          git apply --check "$patch"
+
+      - name: Pousser la PR et mettre à jour l'issue
+        env:
+          # Le jeton de l'App s'il existe, sinon GITHUB_TOKEN (mode repli).
+          GH_TOKEN: ${{ steps.app.outputs.token || secrets.GITHUB_TOKEN }}
+          TOKEN_ACTIONS: ${{ secrets.GITHUB_TOKEN }}
+          MODE_APP: ${{ steps.mode.outputs.app }}
+          VERDICT: ${{ steps.garde.outputs.verdict }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/audit"
+          bot_mail="41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "$bot_mail"
+          depot="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+
+          if [ "$VERDICT" = "pr" ]; then
+            n=$(grep -c '^- GHSA' "$dir/resume-pr.md" || true)
+            titre="fix(deps): met a jour le lockfile pour corriger ${n} avis de securite"
+
+            git fetch --quiet origin develop
+            existe=false
+            if git ls-remote --exit-code --heads origin "$BRANCHE" > /dev/null; then
+              existe=true
+              git fetch --quiet origin "$BRANCHE"
+            fi
+            pr=$(gh pr list --repo "$REPO" --head "$BRANCHE" --base develop --state open --json number -q '.[0].number // empty')
+
+            # Un humain a poussé sur la branche : on ne l'écrase pas et on n'approuve rien.
+            etranger=false
+            if [ "$existe" = true ]; then
+              auteurs=$(git log --format=%ae "origin/develop..origin/$BRANCHE")
+              if grep -qvxF "$bot_mail" <<< "$auteurs"; then
+                etranger=true
+              fi
+            fi
+
+            if [ "$etranger" = true ]; then
+              echo "Commit d'un autre auteur sur $BRANCHE : rien n'est poussé." >&2
+              if [ -n "$pr" ]; then
+                gh pr comment "$pr" --repo "$REPO" --body "L'audit quotidien a une mise à jour du lockfile mais ne touche pas à cette branche : elle contient des commits d'un autre auteur. Détails : $RUN_URL"
+              fi
+            else
+              git checkout --quiet -b "$BRANCHE" origin/develop
+              git apply "$dir/correctif.patch"
+              git add pnpm-lock.yaml
+              git commit --quiet -m "$titre"
+
+              pousse=true
+              if [ "$existe" = true ] \
+                && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse "origin/$BRANCHE^{tree}")" ] \
+                && [ "$(git merge-base "origin/$BRANCHE" origin/develop)" = "$(git rev-parse origin/develop)" ]; then
+                pousse=false
+              fi
+
+              if [ "$pousse" = true ]; then
+                # L'auto-merge est coupé AVANT le push : sinon une PR déjà approuvée pourrait
+                # partir avec le nouveau contenu avant la nouvelle revue.
+                if [ -n "$pr" ]; then
+                  gh pr merge "$pr" --repo "$REPO" --disable-auto || true
+                fi
+                if [ "$existe" = true ]; then
+                  git push --force-with-lease="$BRANCHE:$(git rev-parse "origin/$BRANCHE")" "$depot" "$BRANCHE"
+                else
+                  git push "$depot" "$BRANCHE"
+                fi
+              fi
+
+              if [ -z "$pr" ]; then
+                gh pr create --repo "$REPO" --base develop --head "$BRANCHE" \
+                  --title "$titre" --body-file "$dir/resume-pr.md" --label dependencies
+                pr=$(gh pr list --repo "$REPO" --head "$BRANCHE" --base develop --state open --json number -q '.[0].number')
+                nouvelle=true
+              else
+                gh pr edit "$pr" --repo "$REPO" --title "$titre" --body-file "$dir/resume-pr.md" --add-label dependencies
+                nouvelle=false
+              fi
+
+              if [ "$pousse" = true ] || [ "$nouvelle" = true ]; then
+                if [ "$MODE_APP" = true ]; then
+                  # Auteur = l'App, approbateur = github-actions : deux identités différentes.
+                  GH_TOKEN="$TOKEN_ACTIONS" gh pr review "$pr" --repo "$REPO" --approve \
+                    --body "Mise à jour du lockfile par l'audit quotidien : approuvée par le workflow, fusion dès que la CI est verte."
+                else
+                  gh pr edit "$pr" --repo "$REPO" --add-assignee "$RELECTEUR"
+                  gh pr comment "$pr" --repo "$REPO" --body "Deux clics pour fusionner : 1) « Approve workflows to run » sur l'onglet Checks (la PR vient de GITHUB_TOKEN, la CI n'est pas lancée seule), 2) approuver la PR. La fusion partira ensuite toute seule."
+                fi
+                gh pr merge "$pr" --repo "$REPO" --auto --squash
+              fi
+            fi
+          fi
+
+          # Issue unique pour ce qui demande un choix humain (majeure, override).
+          num=$(gh issue list --repo "$REPO" --state open --label dependencies --json number,title \
+            -q ".[] | select(.title == \"$TITRE_ISSUE\") | .number" | head -n 1)
+          if grep -q '^### Avis restants' "$dir/resume-issue.md"; then
+            if [ -n "$num" ]; then
+              gh issue edit "$num" --repo "$REPO" --body-file "$dir/resume-issue.md"
+            else
+              gh issue create --repo "$REPO" --title "$TITRE_ISSUE" --label dependencies --body-file "$dir/resume-issue.md"
+            fi
+          elif [ -n "$num" ]; then
+            gh issue close "$num" --repo "$REPO" --comment "Plus aucun avis à traiter à la main selon l'audit quotidien ($RUN_URL)."
+          fi
+
+  alerte-echec:
+    name: alerte-echec
+    needs: [audit, publier]
+    if: failure()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Ouvrir ou commenter l'issue d'échec
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITRE: "L'audit quotidien des dépendances a échoué"
+        run: |
+          set -euo pipefail
+          num=$(gh issue list --repo "$REPO" --state open --json number,title \
+            -q ".[] | select(.title == \"$TITRE\") | .number" | head -n 1)
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --repo "$REPO" --body "Nouvel échec : $RUN_URL"
+          else
+            gh issue create --repo "$REPO" --title "$TITRE" --body "Le workflow « Audit des dépendances » a échoué : $RUN_URL"
+          fi

@@ -32,18 +32,39 @@ updates:
           - "vuetify"
           - "fastify"
           - "expo"
-          - "react-native"
           - "drizzle-orm"
           - "drizzle-kit"
         update-types: ["minor", "patch"]
+      # Les memes noms sont exclus explicitement : sans ca, un paquet present dans plusieurs
+      # package.json (vuetify, par exemple) ressortait aussi dans ce groupe et le bloquait.
       minor-and-patch:
         update-types: ["minor", "patch"]
+        exclude-patterns:
+          - "nuxt"
+          - "vue"
+          - "vuetify"
+          - "fastify"
+          - "expo"
+          - "drizzle-orm"
+          - "drizzle-kit"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
       # vite est fige volontairement en 8.3.8 (overrides de pnpm-workspace.yaml) : on ne monte
       # pas de version sans repasser le test HMR (nuxt dev + vrai navigateur).
       - dependency-name: vite
+      # Le SDK Expo fixe lui-meme les versions de react-native et de react : elles montent avec
+      # le SDK (npx expo install --fix), jamais seules. Une montee isolee de react-native avait
+      # casse le typecheck du mobile (TS7016) et bloque les deux PR groupees de decembre 2026.
+      - dependency-name: react-native
+      - dependency-name: "@react-native/*"
+      - dependency-name: react
+      - dependency-name: "@types/react"
+      # expo et expo-* : correctifs acceptes, mineures et majeures = changement de SDK, a la main.
+      - dependency-name: "expo"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "expo-*"
+        update-types: ["version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     target-branch: develop

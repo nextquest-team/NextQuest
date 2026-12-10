@@ -45,6 +45,27 @@ JB et Lorelei sont co-owners sans restriction de push.
 - **Secret scanning** : ON (alerte si un secret est commit par erreur)
 - **Push protection** : ON (bloque le push avant qu'un secret n'arrive sur GitHub)
 - **Code scanning (CodeQL)** : ON (default setup, OWASP Top 10, weekly + a chaque PR)
+- **Audit quotidien des dependances** (`.github/workflows/audit-dependances.yml`) : corrige les failles des dependances indirectes que Dependabot ne voit pas. Voir ci-dessous.
+
+### Audit quotidien des dependances
+
+Chaque jour a 04:30 UTC (ou a la main : Actions > Audit des dependances > Run workflow, sur `develop`) :
+
+1. `pnpm audit --fix=update` met a jour le lockfile **dans les plages deja declarees** (aucun override, aucun `package.json` touche). Si un avis est corrige sans nouvelle majeure, sans nouveau paquet, sans source hors registre et avec des versions publiees depuis plus de 3 jours, une PR `fix/audit-lockfile` est ouverte et fusionnee seule une fois la CI verte.
+2. Ce qui demande un override ou une montee de majeure atterrit dans l'issue « Vulnerabilites a corriger a la main (audit quotidien) », tenue a jour chaque jour et fermee quand il ne reste rien.
+3. Un echec du workflow ouvre l'issue « L'audit quotidien des dependances a echoue ».
+
+Pourquoi seulement le lockfile en automatique : `pnpm-lock.yaml` n'a pas de proprietaire dans CODEOWNERS, l'approbation du bot y suffit. `pnpm-workspace.yaml` (overrides, scripts d'installation autorises) en a deux : un humain relit toujours.
+
+**Sans GitHub App (etat par defaut)** : la PR est ouverte par `GITHUB_TOKEN`. GitHub ne lance pas la CI tout seul et le bot ne peut pas approuver sa propre PR : il faut cliquer « Approve workflows to run » puis approuver. La fusion part ensuite d'elle-meme.
+
+**Avec la GitHub App (fusion sans humain)** :
+
+1. Parametres de l'org `nextquest-team` > Developer settings > GitHub Apps > New GitHub App. Nom au choix (ex. `nextquest-audit`), webhook decoche, permissions de depot : Contents en lecture/ecriture, Pull requests en lecture/ecriture. Rien d'autre.
+2. Installer l'App sur le seul depot NextQuest.
+3. Generer une cle privee (fichier `.pem`) et noter l'App ID.
+4. Depot > Settings > Environments > `audit-dependances` (deja cree, limite a la branche `develop`) : secrets `AUDIT_APP_ID` (l'ID numerique) et `AUDIT_APP_KEY` (le contenu du `.pem`). Supprimer ensuite le `.pem` local.
+5. **Ne jamais ajouter l'App aux bypass des rulesets.**
 
 ## Templates et reviewers
 

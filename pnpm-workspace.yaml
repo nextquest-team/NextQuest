@@ -28,9 +28,11 @@ overrides:
   defu: ">=6.1.5"
   fastify: ">=5.12.1 <6"
   lodash: ">=4.18.0"
-  # tar 8 corrige 9 autres avis mais aucun parent ne l'accepte : @mapbox/node-pre-gyp
-  # (derniere version 2.0.3) declare ^7.4.0 et cacache 18 etait en ^6. On reste en 7.x.
-  tar: ">=7.5.24 <8"
+  # tar 8 corrige 22 avis. Son seul parent est @mapbox/node-pre-gyp 2.0.3 (declare
+  # ^7.4.0, derniere version publiee). Il n'appelle que tar.extract/tar.create dans
+  # install/package/testpackage ; tar 8 reste utilisable en require() (build CJS dans
+  # ses exports) et exige Node >=22, ce que le depot impose deja (engines).
+  tar: ">=8.0.0 <9"
   undici: ">=6.29.1 <7"
   # Borne <5 : tous les parents declarent js-yaml 4.x, un floor sans plafond
   # forcerait la majeure 5 que personne ne supporte (meme piege que vite 8).

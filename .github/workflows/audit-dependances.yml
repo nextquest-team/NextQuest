@@ -86,7 +86,11 @@ jobs:
       - name: Vérifier la cohérence du lockfile sans l'exemption
         if: steps.avant.outputs.rien != 'true'
         run: |
-          git checkout -- pnpm-workspace.yaml
+          # On ne garde que le lockfile : --fix=update ajoute aussi des exemptions de
+          # maturite dans pnpm-workspace.yaml et peut reecrire des package.json. Le job
+          # publier n'applique que le lockfile, donc il doit tenir seul face aux fichiers
+          # d'origine, sinon la CI (--frozen-lockfile) refuserait la PR.
+          git diff --name-only | grep -vxF pnpm-lock.yaml | xargs -r git checkout --
           if ! pnpm install --lockfile-only --frozen-lockfile --ignore-scripts --ignore-pnpmfile; then
             echo "Lockfile incohérent sans minimumReleaseAgeExclude : pas de PR." >&2
             git checkout -- pnpm-lock.yaml
@@ -143,7 +147,8 @@ jobs:
     name: publier
     needs: audit
     # Jamais depuis une autre branche : l'environnement (limité à develop) porte les secrets de l'App.
-    if: needs.audit.outputs.verdict != 'rien' && github.ref == 'refs/heads/develop'
+    # Tourne aussi quand il n'y a plus rien : c'est ce passage qui ferme l'issue.
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: audit-dependances
@@ -199,7 +204,7 @@ jobs:
           dir="$RUNNER_TEMP/audit"
           verdict=$(tr -d '[:space:]' < "$dir/verdict")
           case "$verdict" in
-            pr|aucune-pr) ;;
+            pr|aucune-pr|rien) ;;
             *) echo "Verdict inattendu : $verdict" >&2; exit 1 ;;
           esac
           [ "$verdict" = "$VERDICT_JOB" ] || { echo "Verdict incohérent avec la sortie du job" >&2; exit 1; }
@@ -316,7 +321,7 @@ jobs:
           # Issue unique pour ce qui demande un choix humain (majeure, override).
           num=$(gh issue list --repo "$REPO" --state open --label dependencies --json number,title \
             -q ".[] | select(.title == \"$TITRE_ISSUE\") | .number" | head -n 1)
-          if grep -q '^### Avis restants' "$dir/resume-issue.md"; then
+          if [ -f "$dir/resume-issue.md" ] && grep -q '^### Avis restants' "$dir/resume-issue.md"; then
             if [ -n "$num" ]; then
               gh issue edit "$num" --repo "$REPO" --body-file "$dir/resume-issue.md"
             else

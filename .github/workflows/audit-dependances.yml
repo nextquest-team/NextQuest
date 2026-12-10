@@ -319,16 +319,19 @@ jobs:
           fi
 
           # Issue unique pour ce qui demande un choix humain (majeure, override).
-          num=$(gh issue list --repo "$REPO" --state open --label dependencies --json number,title \
+          # Les issues passent par GITHUB_TOKEN (issues: write) : le jeton de l'App n'a droit qu'au
+          # code et aux PR. Avec lui, la recherche ne voyait pas l'issue existante et chaque passage
+          # en recreait une, sans libelle.
+          num=$(GH_TOKEN="$TOKEN_ACTIONS" gh issue list --repo "$REPO" --state open --label dependencies --json number,title \
             -q ".[] | select(.title == \"$TITRE_ISSUE\") | .number" | head -n 1)
           if [ -f "$dir/resume-issue.md" ] && grep -q '^### Avis restants' "$dir/resume-issue.md"; then
             if [ -n "$num" ]; then
-              gh issue edit "$num" --repo "$REPO" --body-file "$dir/resume-issue.md"
+              GH_TOKEN="$TOKEN_ACTIONS" gh issue edit "$num" --repo "$REPO" --body-file "$dir/resume-issue.md"
             else
-              gh issue create --repo "$REPO" --title "$TITRE_ISSUE" --label dependencies --body-file "$dir/resume-issue.md"
+              GH_TOKEN="$TOKEN_ACTIONS" gh issue create --repo "$REPO" --title "$TITRE_ISSUE" --label dependencies --body-file "$dir/resume-issue.md"
             fi
           elif [ -n "$num" ]; then
-            gh issue close "$num" --repo "$REPO" --comment "Plus aucun avis à traiter à la main selon l'audit quotidien ($RUN_URL)."
+            GH_TOKEN="$TOKEN_ACTIONS" gh issue close "$num" --repo "$REPO" --comment "Plus aucun avis à traiter à la main selon l'audit quotidien ($RUN_URL)."
           fi
 
   alerte-echec:

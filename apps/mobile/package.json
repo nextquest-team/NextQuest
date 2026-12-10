@@ -2,7 +2,7 @@
   "name": "@nextquest/mobile",
   "version": "1.0.0",
   "private": true,
-  "main": "expo-router/entry",
+  "main": "index.ts",
   "scripts": {
     "dev": "npx expo start",
     "android": "npx expo run:android",

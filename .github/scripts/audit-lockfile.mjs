@@ -171,7 +171,9 @@ export function decider({ avis, refus }) {
   return "pr";
 }
 
-const cellule = (s) => String(s ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ");
+// Antislash echappe en premier, sinon un "\|" deja present casserait la cellule.
+const cellule = (s) =>
+  String(s ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
 
 export function rendrePr({ changements, avis }) {
   const l = [];
@@ -256,7 +258,7 @@ async function chargerTemps(nouvelles) {
   }
   for (const [nom, versions] of parNom) {
     try {
-      const rep = await fetch(`https://registry.npmjs.org/${nom.replace("/", "%2F")}`, {
+      const rep = await fetch(`https://registry.npmjs.org/${encodeURIComponent(nom)}`, {
         signal: AbortSignal.timeout(30_000),
       });
       if (!rep.ok) continue;

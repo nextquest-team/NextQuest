@@ -14,14 +14,14 @@
     "refresh:releases": "tsx src/scripts/refresh-releases.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1184.0",
+    "@aws-sdk/client-s3": "^3.1185.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
-    "@fastify/helmet": "^13.2.0",
+    "@fastify/helmet": "^13.2.1",
     "@fastify/jwt": "^10.2.9",
     "@fastify/multipart": "^10.1.9",
     "@fastify/rate-limit": "^10.3.0",
-    "@fastify/swagger": "^9.9.5",
+    "@fastify/swagger": "^9.9.6",
     "@fastify/swagger-ui": "^6.1.5",
     "@nextquest/db": "workspace:*",
     "@nextquest/shared": "workspace:*",

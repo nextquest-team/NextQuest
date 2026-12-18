@@ -3,11 +3,17 @@ import { upcomingGameDTOSchema, igdbSearchResultSchema } from "./igdb.dto.js";
 
 // Id IGDB repetable dans l'URL (?genre=12&genre=31). Fastify recompose les cles
 // repetees en tableau, une seule valeur arrive en string : on normalise toujours
-// vers un tableau d'entiers.
+// vers un tableau d'entiers. Chaque combinaison d'ids ouvre sa propre cle de
+// cache et un appel IGDB : on borne la liste et on retire les doublons pour
+// qu'une requete gonflee ne contourne pas le cache.
+const MAX_FILTER_IDS = 20;
 const igdbIdsParam = z
-  .union([z.coerce.number().int().positive(), z.array(z.coerce.number().int().positive())])
+  .union([
+    z.coerce.number().int().positive(),
+    z.array(z.coerce.number().int().positive()).max(MAX_FILTER_IDS),
+  ])
   .optional()
-  .transform((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]));
+  .transform((v) => (v === undefined ? undefined : [...new Set(Array.isArray(v) ? v : [v])]));
 
 // Feed "a venir". limit/offset arrivent en string dans l'URL (coerce). Tri par
 // hype (anticipation) par defaut ; "date" pour une timeline chronologique.

@@ -7586,6 +7586,7 @@
                   "maximum": 9007199254740991
                 },
                 {
+                  "maxItems": 20,
                   "type": "array",
                   "items": {
                     "type": "integer",
@@ -7608,6 +7609,7 @@
                   "maximum": 9007199254740991
                 },
                 {
+                  "maxItems": 20,
                   "type": "array",
                   "items": {
                     "type": "integer",
@@ -7630,6 +7632,7 @@
                   "maximum": 9007199254740991
                 },
                 {
+                  "maxItems": 20,
                   "type": "array",
                   "items": {
                     "type": "integer",

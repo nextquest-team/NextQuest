@@ -14,6 +14,7 @@ import { authRoutes } from "./modules/auth/auth.routes.js";
 import { oauthRoutes } from "./modules/auth/oauth/oauth.routes.js";
 import { usersRoutes } from "./modules/users/users.routes.js";
 import { avatarRoutes } from "./modules/users/avatar.routes.js";
+import { publicProfileRoutes } from "./modules/users/public-profile.routes.js";
 import { isStorageConfigured, ensureBucket } from "./lib/storage.js";
 import { steamRoutes } from "./modules/platforms/steam/steam.routes.js";
 import { collectionRoutes } from "./modules/collection/collection.routes.js";
@@ -57,6 +58,7 @@ async function start() {
   await app.register(authRoutes, { prefix: "/api" });
   await app.register(usersRoutes, { prefix: "/api" });
   await app.register(avatarRoutes, { prefix: "/api" });
+  await app.register(publicProfileRoutes, { prefix: "/api" });
   await app.register(steamRoutes, { prefix: "/api" });
   await app.register(collectionRoutes, { prefix: "/api" });
   await app.register(recommendationsRoutes, { prefix: "/api" });

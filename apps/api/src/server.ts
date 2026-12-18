@@ -3,6 +3,7 @@ config({ path: "../../.env" });
 import Fastify from "fastify";
 import { validatorCompiler, serializerCompiler } from "fastify-type-provider-zod";
 import { registerCors } from "./plugins/cors.js";
+import { registerHelmet } from "./plugins/helmet.js";
 import { registerSwagger } from "./plugins/swagger.js";
 import { registerJwt } from "./plugins/jwt.js";
 import { registerCookie } from "./plugins/cookie.js";
@@ -43,9 +44,10 @@ app.setSerializerCompiler(serializerCompiler);
 registerErrorHandler(app);
 
 async function start() {
-  // L'ordre d'enregistrement compte : CORS et Swagger d'abord (infra),
-  // puis JWT et Cookie (securite), puis les routes (fonctionnel)
+  // L'ordre d'enregistrement compte : CORS, en-tetes de securite et Swagger
+  // d'abord (infra), puis JWT et Cookie (securite), puis les routes (fonctionnel)
   await registerCors(app);
+  await registerHelmet(app);
   await registerSwagger(app);
   await registerJwt(app);
   await registerCookie(app);

@@ -542,6 +542,17 @@ describe("limites de debit OAuth", () => {
     expect(codes[20]).toBe(429);
   });
 
+  it("le debut du flux renvoie 429 a la 31e requete de la minute", async () => {
+    const app = await buildApp();
+    const codes: number[] = [];
+    for (let i = 0; i < 31; i++) {
+      const res = await app.inject({ method: "GET", url: "/api/auth/oauth/google" });
+      codes.push(res.statusCode);
+    }
+    expect(codes.slice(0, 30).every((c) => c !== 429)).toBe(true);
+    expect(codes[30]).toBe(429);
+  });
+
   it("le link renvoie 429 a la 11e requete de la minute", async () => {
     const app = await buildApp();
     const user = await insertUser("rl@example.com", "rluser", true);

@@ -262,6 +262,12 @@
 
 **Validation E2E réelle** -- Chaîne complète contre le MinIO du PC : upload JPEG 951 Ko -> WebP 512x512 servi publiquement, PATCH persisté, DELETE 204 puis objet 404. 539 tests API verts.
 
+**Suppression et restauration de compte (RGPD)** -- `DELETE /users/me` demande le mot de passe pour les comptes locaux, puis place le compte en grace de 30 jours (sessions révoquées, compte invisible). Un login sur ce compte renvoie 403 `accountPendingDeletion` avec un token de restauration (JWT 15 min) plutôt que le 401 habituel. `POST /auth/restore` vérifie ce token, annule le soft delete et rouvre une session complète.
+
+**Purge quotidienne** -- Le cron traite les comptes dont la grace est expirée dans un ordre strict : `purgeUserStorage` (bucket) d'abord, puis la demande RGPD passée à `completed`, puis le `DELETE FROM users` qui déclenche la cascade. Si le stockage objet est injoignable, le compte est sauté et retenté au run suivant -- jamais de purge BDD sans purge du bucket.
+
+**Pas d'anonymisation pendant la grace** -- Décision : les données restent intactes pendant les 30 jours, juste invisibles via les guards `deleted_at`. Anonymiser partiellement aurait compliqué une restauration fidèle pour rien. La purge est totale (bucket + BDD) à l'expiration de la grace, pas une anonymisation différée.
+
 ---
 
 ## 25 aout 2026
@@ -307,3 +313,4 @@
 **Audit quotidien automatique** -- Nouveau workflow : `pnpm audit --fix=update` corrige dans les plages declarees et ouvre une PR qui ne touche que le lockfile (fusion seule si pas de majeure, pas de nouveau paquet, versions de plus de 3 jours). Le reste va dans une issue suivie. Fusion sans humain si on branche une GitHub App, procedure dans `docs/setup-github.md`.
 
 **SDK Expo 58 et fin des alertes tar** -- L'app mobile passe du SDK 52 au 58 (react-native 0.88.2, React 19.3) : react-native 0.86 tournait hors SDK depuis une montée isolée de Dependabot, et `main` pointait vers `expo-router`, absent. `tar` passe en 8.x pour son seul parent `@mapbox/node-pre-gyp` (n'utilise que `extract`/`create`, build CJS conservé), prouvé par le build Nitro. `@vue/test-utils` 2.6 sort glob de la plage vulnérable. Restent 2 avis modérés sur glob, sans correctif hors majeure, suivis dans l'issue de l'audit quotidien.
+||||||| 1bf391e

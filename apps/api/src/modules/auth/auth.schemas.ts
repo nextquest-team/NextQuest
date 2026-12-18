@@ -19,6 +19,10 @@ export const refreshSchema = z.object({
   refreshToken: z.string().optional(),
 });
 
+export const restoreSchema = z.object({
+  restoreToken: z.string().min(1).describe("JWT recu du login (403) ou du callback OAuth"),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 
@@ -50,3 +54,31 @@ export const authTokensSchema = z
       ),
   })
   .describe("Session authentifiee : profil et tokens");
+
+// Suppression de compte : mot de passe requis pour les comptes locaux
+// (verifie dans le handler, pas ici : les comptes OAuth n'en ont pas).
+export const deleteAccountSchema = z
+  .object({ password: z.string().min(1).optional() })
+  .nullish();
+
+export const deletionResultSchema = z
+  .object({
+    deletedAt: z.string().describe("Date du soft delete (ISO 8601)"),
+    purgeAfter: z.string().describe("Date de purge definitive (ISO 8601) — restauration possible avant"),
+  })
+  .describe("Compte place en grace de suppression");
+
+// Purpose distinctif du token de restauration, pour eviter qu'un access token
+// classique (ou tout autre JWT de l'app) ne soit accepte sur POST /auth/restore.
+export const RESTORE_TOKEN_PURPOSE = "account-restore";
+
+// Login sur un compte en grace de suppression + mot de passe correct : on le
+// signale et on fournit un token court dedie a la restauration.
+export const pendingDeletionSchema = z
+  .object({
+    error: z.literal("accountPendingDeletion"),
+    deletedAt: z.string().describe("Date du soft delete (ISO 8601)"),
+    purgeAfter: z.string().describe("Fin de la grace (ISO 8601)"),
+    restoreToken: z.string().describe("JWT 15 min a presenter sur POST /auth/restore"),
+  })
+  .describe("Compte en attente de suppression : restauration possible");

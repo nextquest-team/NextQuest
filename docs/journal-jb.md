@@ -81,7 +81,7 @@
 
 **Review PR #31 (dashboard Lorelei) en stack Docker remote** -- Pour reproduire fidelement l'env de Lorelei et avoir un setup proche de la prod, deploiement de la stack complete (`api` + `web` en plus de `pg` + `redis`) sur le PC distant via Docker compose. Test end-to-end depuis le Mac : register email/password, OAuth Google, OAuth Microsoft, redirect dashboard, middleware auth privee. BDD verifiee post-test : `users`, `auth_providers` et `sessions` correctement remplis, `password_hash` null pour OAuth, refresh tokens en SHA-256 (64 chars), expires_at +30j.
 
-**Setup HTTPS Tailscale serve** -- Active HTTPS Certs sur le tailnet (Let's Encrypt auto via `tailscale cert`). Configure `tailscale serve` pour proxy `localhost:3001` -> `https://desktop-8q9ttcc.tail52abfa.ts.net` (port 443) et `localhost:3000` -> port 8443. Necessaire car Microsoft OAuth refuse le HTTP hors localhost. Cert valide partout dans le browser, equivalent a ce qu'on aura en prod. Setup propre defendable au jury.
+**Setup HTTPS Tailscale serve** -- Active HTTPS Certs sur le tailnet (Let's Encrypt auto via `tailscale cert`). Configure `tailscale serve` pour proxy `localhost:3001` -> l'adresse HTTPS du PC sur le tailnet (port 443) et `localhost:3000` -> port 8443. Necessaire car Microsoft OAuth refuse le HTTP hors localhost. Cert valide partout dans le browser, equivalent a ce qu'on aura en prod. Setup propre defendable au jury.
 
 **Rebase PR #31 sur develop** -- La branche `dashboard` de Lorelei avait 10 commits fantomes (squash-merge GitHub) qui creaient 16+ conflits sur `package.json`, `pnpm-lock.yaml`, fichiers auth. Force-push apres cherry-pick de ses 8 vrais commits sur develop tip, regeneration du lockfile, 52/52 tests vert. PR mergeable.
 

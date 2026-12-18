@@ -272,6 +272,64 @@ describe("fetchUpcoming", () => {
     expect(init.body).toContain("platforms.abbreviation");
   });
 
+  // TIM-02/03/05 : les filtres partent dans la requete IGDB (sinon la
+  // pagination renverrait des pages trouees). Casses attrapees : filtre oublie,
+  // "tous les genres" ([...]) au lieu de "au moins un" ((...)), filtres en OU.
+  it("ajoute genres, plateformes et studios a la requete, en ET entre eux", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(ok([]));
+    await fetchUpcoming(
+      { limit: 20, offset: 0, sort: "hype", genreIds: [12, 31], platformIds: [6], companyIds: [70] },
+      1700000000,
+      "T",
+      "C",
+      fetchMock,
+    );
+    const body: string = fetchMock.mock.calls[0][1].body;
+    expect(body).toContain(
+      "& genres = (12,31) & platforms = (6) & involved_companies.company = (70);",
+    );
+  });
+
+  // Casses attrapees : borne de fin incluse, jeux sans date gardes alors
+  // qu'une periode est demandee, borne de debut ignoree.
+  it("une periode borne la date de sortie et ecarte les jeux sans date", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(ok([]));
+    await fetchUpcoming(
+      { limit: 20, offset: 0, sort: "hype", fromEpoch: 1798761600, toEpoch: 1801440000 },
+      1700000000,
+      "T",
+      "C",
+      fetchMock,
+    );
+    const body: string = fetchMock.mock.calls[0][1].body;
+    expect(body).toContain(
+      "where first_release_date >= 1798761600 & first_release_date < 1801440000;",
+    );
+    expect(body).not.toContain("= null");
+  });
+
+  // Casse attrapee : studio et editeur perdus au mapping (TIM-05 cote carte).
+  it("mappe les studios et editeurs du jeu", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      ok([
+        {
+          id: 1,
+          name: "G",
+          involved_companies: [
+            { company: { id: 70, name: "Studio" }, developer: true, publisher: false },
+            { company: { id: 80, name: "Editeur" }, developer: false, publisher: true },
+            { developer: true, publisher: false },
+          ],
+        },
+      ]),
+    );
+    const [g] = await fetchUpcoming({ limit: 1, offset: 0, sort: "hype" }, 1, "T", "C", fetchMock);
+    expect(g.companies).toEqual([
+      { igdbId: 70, name: "Studio", developer: true, publisher: false },
+      { igdbId: 80, name: "Editeur", developer: false, publisher: true },
+    ]);
+  });
+
   it("trie par date asc quand sort=date et passe limit/offset (pas de branche TBD)", async () => {
     const fetchMock = vi.fn().mockResolvedValue(ok([]));
     await fetchUpcoming({ limit: 10, offset: 5, sort: "date" }, 1700000000, "T", "C", fetchMock);

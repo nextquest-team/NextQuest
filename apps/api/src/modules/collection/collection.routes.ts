@@ -19,6 +19,7 @@ import {
   listCollection,
   getCollectionItem,
   updateCollectionItem,
+  ImportedPlaytimeError,
   deleteCollectionItem,
   addGameToCollection,
   addIgdbGameToCollection,
@@ -74,7 +75,7 @@ export async function collectionRoutes(app: FastifyInstance) {
         operationId: "listCollection",
         summary: "Lister les jeux de la collection",
         description:
-          "Liste paginee de la collection de l'utilisateur, genres/tags inline. Filtrable par statut, plateforme(s) (platformId, repetable dans l'URL pour matcher plusieurs plateformes a la fois) et recherche texte sur le titre. Triable via sortBy (recent par defaut, platform, genre). view=library (defaut) exclut les jeux ignores, view=ignored ne montre que ceux-la.",
+          "Liste paginee de la collection de l'utilisateur, genres/tags inline. Filtrable par statut(s) (status, repetable dans l'URL : union des statuts coches), plateforme(s) (platformId, repetable dans l'URL pour matcher plusieurs plateformes a la fois) et recherche texte sur le titre. Triable via sortBy (recent par defaut, platform, genre). view=library (defaut) exclut les jeux ignores, view=ignored ne montre que ceux-la.",
         security: [{ bearerAuth: [] }],
         querystring: listCollectionQuerySchema,
         response: {
@@ -145,22 +146,33 @@ export async function collectionRoutes(app: FastifyInstance) {
         operationId: "updateUserGame",
         summary: "Modifier note / avis / temps de jeu / visibilite",
         description:
-          "Edite les champs hors statut d'un jeu de la collection (rating, review, playtimeMinutes, isHidden). Au moins un champ est requis. Le statut a sa propre route dediee (PATCH /collection/:userGameId/status).",
+          "Edite les champs hors statut d'un jeu de la collection (rating, review, playtimeMinutes, isHidden). Au moins un champ est requis. Le statut a sa propre route dediee (PATCH /collection/:userGameId/status). playtimeMinutes est refuse (409) sur un jeu importe d'une plateforme : son temps de jeu vient de la plateforme.",
         security: [{ bearerAuth: [] }],
         params: userGameParamsSchema,
         body: updateUserGameSchema,
         response: {
           200: collectionItemSchema,
-          ...errorResponses(400, 401, 404),
+          ...errorResponses(400, 401, 404, 409),
         },
       },
     },
     async (request, reply) => {
-      const item = await updateCollectionItem(
-        userIdOf(request),
-        request.params.userGameId,
-        request.body,
-      );
+      let item;
+      try {
+        item = await updateCollectionItem(
+          userIdOf(request),
+          request.params.userGameId,
+          request.body,
+        );
+      } catch (err) {
+        if (err instanceof ImportedPlaytimeError) {
+          return reply.code(409).send({
+            error:
+              "Le temps de jeu de ce jeu est importe de la plateforme et ne peut pas etre modifie",
+          });
+        }
+        throw err;
+      }
       if (!item) {
         return reply
           .code(404)

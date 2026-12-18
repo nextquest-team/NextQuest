@@ -220,7 +220,7 @@ Table users {
   favorite_platform varchar(20) [note: 'Plateforme mise en avant (pc/playstation/xbox/nintendo/mobile). Enum applicative Zod, varchar en BDD.']
   social_links jsonb [note: 'Liens sociaux whitelistes {twitch,youtube,discord,twitter,instagram}, URLs https validees par Zod. Jamais de cle arbitraire.']
   locale varchar(5) [default: 'fr']
-  visibility visibility_enum [default: 'public', note: 'Remplace is_public pour coherence avec games/activities et support friends_only']
+  visibility visibility_enum [default: 'public', note: 'Remplace is_public pour coherence avec games/activities et support friends_only. Appliquee par GET /users/:userId (PRO-01) : public = tout joueur connecte, friends_only = le proprietaire et ses amis acceptes (friendships), private = le proprietaire seul. Profil non visible = 404, comme un compte inexistant.']
   role user_role_enum [default: 'user']
   email_verified boolean [default: false]
   email_verified_at timestamptz
@@ -340,7 +340,7 @@ Table games {
   release_date_precision release_date_precision_enum [note: 'Precision de la date IGDB (day/month/quarter/year/tbd). Null = jamais calcule (lignes anterieures a la feature timeline, jeux custom). IGDB met une date de fin de periode dans first_release_date quand la date est floue (ex: "2027" -> 31/12/2027) : cette precision permet au front d afficher "2027" ou "T4 2027" au lieu d une fausse date exacte. Rafraichie avec release_date par le cron quotidien']
   developer varchar(255)
   publisher varchar(255)
-  avg_playtime int [note: 'En minutes. CHECK (>= 0)']
+  avg_playtime int [note: 'En minutes. CHECK (>= 0). Duree moyenne IGDB (time to beat), renseignee seulement quand assez de joueurs l ont mesuree : null = inconnue. Filtre des jeux courts (REC-04, GET /recommendations?maxPlaytime) : un jeu a duree inconnue n est jamais propose comme court.']
   igdb_rating real [note: 'Note joueurs IGDB (0-100, decimale). Signal qualite exploite par la reco (#58)']
   igdb_rating_count int [note: 'Nombre de votes IGDB. Seuil minimum pour la reco (#58) : eviter de recommander sur note en base faible']
   igdb_hypes int [note: 'Nombre d anticipations IGDB (follows pre-sortie). Signal de popularite pour les jeux pas encore notes, exploite par la reco (#58). Rafraichi quotidiennement par le cron de refresh des sorties (in-process, verrou Redis, cf. release-refresh.scheduler)']
@@ -424,22 +424,22 @@ Table user_games {
   id uuid [pk]
   user_id uuid [ref: > users.id, not null]
   game_id uuid [ref: > games.id, not null]
-  service_id uuid [ref: > services.id]
+  service_id uuid [ref: > services.id, note: 'Service d import (Steam...). Non null = jeu importe : son temps de jeu vient de la plateforme. Null = ajout manuel (catalogue, quete acceptee).']
   platform_id uuid [ref: > platforms.id, note: 'Nullable quand status=wishlist (jeu pas encore sorti, plateforme inconnue)']
   status game_status_enum [default: 'backlog']
   rating int [note: 'CHECK (rating >= 1 AND rating <= 10)']
   review text
-  playtime_minutes int [note: 'CHECK (>= 0)']
+  playtime_minutes int [note: 'CHECK (>= 0). Lecture seule cote API quand service_id est renseigne (regle du CDC) : PATCH /collection/:id refuse alors playtimeMinutes (409), la valeur est reecrite a chaque import.']
   is_hidden boolean [default: false, note: 'Masquer de la bibliotheque sans supprimer']
   started_at date
   completed_at date
-  excluded_at timestamptz [note: 'Jeu "ignore" par l"user : retire de la vue bibliotheque sans perdre statut/notes/historique. Non-null = ignore depuis cette date. Un reimport (Steam...) ne le reactive jamais tout seul (onConflictDoUpdate exclut ce champ) -- seul un ajout explicite ou la route restore le remet a NULL.']
+  excluded_at timestamptz [note: 'Jeu "ignore" par l"user : retire de la vue bibliotheque sans perdre statut/notes/historique. Non-null = ignore depuis cette date. Un reimport (Steam...) ne le reactive jamais tout seul (onConflictDoUpdate exclut ce champ) -- seul un ajout explicite (POST /collection, quete acceptee #108) ou la route restore le remet a NULL.']
   created_at timestamptz [default: `now()`]
   updated_at timestamptz
 
   indexes {
     (user_id, game_id, platform_id) [unique, note: 'NULL != NULL en SQL : un user peut avoir plusieurs wishlist sans plateforme pour le meme jeu. Index partiel WHERE platform_id IS NULL ON (user_id, game_id) recommande pour eviter les doublons wishlist']
-    (user_id, status) [note: 'Bibliotheque filtree par statut -- requete la plus frequente']
+    (user_id, status) [note: 'Bibliotheque filtree par statut -- requete la plus frequente. Sert aussi le filtre multi-statut (status IN (...), STA-02)']
   }
 }
 
@@ -539,6 +539,7 @@ Table friendships {
     (user_id, friend_id) [unique]
     (friend_id, status) [note: 'Requete : qui m a envoye une demande d ami ?']
   }
+  Note: 'Lue par la regle de visibilite du profil (PRO-01) : une ligne accepted dans un sens ou dans l autre ouvre un profil friends_only ; une ligne blocked dans un sens ou dans l autre ferme tout profil, meme public. Aucune route n ecrit encore cette table (chantier Social).'
 }
 
 // ============================================

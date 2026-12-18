@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { requireAuth, requireAdmin, userIdOf } from "../../../lib/guards.js";
 import { errorResponses } from "../../../lib/openapi.js";
-import { enrichGames } from "./igdb.service.js";
+import { enqueueIgdbEnrich } from "../../../lib/jobs/igdb-enrich.queue.js";
 import { getUpcomingGames, getGameDetail, searchIgdbGames } from "./igdb.discovery.service.js";
 import {
   upcomingQuerySchema,
@@ -10,7 +10,7 @@ import {
   searchIgdbQuerySchema,
   upcomingGamesResultsSchema,
   igdbSearchResultsSchema,
-  enrichSummarySchema,
+  enrichQueuedSchema,
 } from "./igdb.schemas.js";
 import { gameDetailDTOSchema } from "./igdb.dto.js";
 
@@ -127,16 +127,22 @@ export async function igdbRoutes(app: FastifyInstance) {
         operationId: "enrichMyLibrary",
         summary: "Enrichir (IGDB) la bibliotheque de l'utilisateur",
         description:
-          "Synchronise les metadonnees IGDB (cover, genres, note, similaires...) des jeux de la bibliotheque du user, jamais hydrates ou perimes (30 jours).",
+          "Met en file l'enrichissement IGDB (cover, genres, note, similaires...) des jeux de la bibliotheque du user, jamais hydrates ou perimes (30 jours). Reponse 202 immediate, le traitement se fait en tache de fond.",
         security: [{ bearerAuth: [] }],
         response: {
-          200: enrichSummarySchema,
-          ...errorResponses(401),
+          202: enrichQueuedSchema,
+          ...errorResponses(401, 503),
         },
       },
     },
-    async (request) => {
-      return enrichGames({ userId: userIdOf(request) });
+    async (request, reply) => {
+      try {
+        await enqueueIgdbEnrich(userIdOf(request), { thenRecommend: false });
+      } catch (err) {
+        request.log.error({ err }, "Enfilement de l'enrichissement echoue");
+        return reply.code(503).send({ error: "File de jobs indisponible" });
+      }
+      return reply.code(202).send({ queued: true });
     },
   );
 
@@ -151,16 +157,22 @@ export async function igdbRoutes(app: FastifyInstance) {
         operationId: "enrichCatalog",
         summary: "Enrichir (IGDB) tout le catalogue",
         description:
-          "Synchronise les metadonnees IGDB de tout le catalogue (jamais hydrates ou perimes). Reserve aux administrateurs.",
+          "Met en file l'enrichissement IGDB de tout le catalogue (jamais hydrates ou perimes). Reponse 202 immediate. Reserve aux administrateurs.",
         security: [{ bearerAuth: [] }],
         response: {
-          200: enrichSummarySchema,
-          ...errorResponses(401, 403),
+          202: enrichQueuedSchema,
+          ...errorResponses(401, 403, 503),
         },
       },
     },
-    async () => {
-      return enrichGames({});
+    async (request, reply) => {
+      try {
+        await enqueueIgdbEnrich(null, { thenRecommend: false });
+      } catch (err) {
+        request.log.error({ err }, "Enfilement de l'enrichissement du catalogue echoue");
+        return reply.code(503).send({ error: "File de jobs indisponible" });
+      }
+      return reply.code(202).send({ queued: true });
     },
   );
 }

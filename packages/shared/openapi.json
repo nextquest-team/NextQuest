@@ -8379,65 +8379,59 @@
         "tags": [
           "Games"
         ],
-        "description": "Synchronise les metadonnees IGDB (cover, genres, note, similaires...) des jeux de la bibliotheque du user, jamais hydrates ou perimes (30 jours).",
+        "description": "Met en file l'enrichissement IGDB (cover, genres, note, similaires...) des jeux de la bibliotheque du user, jamais hydrates ou perimes (30 jours). Reponse 202 immediate, le traitement se fait en tache de fond.",
         "security": [
           {
             "bearerAuth": []
           }
         ],
         "responses": {
-          "200": {
-            "description": "Bilan d'une passe d'enrichissement IGDB",
+          "202": {
+            "description": "Accuse de reception de la mise en file d'un enrichissement IGDB",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "scanned": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Nombre de jeux candidats a l'enrichissement"
-                    },
-                    "mapped": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Nombre de jeux resolus vers un igdbId"
-                    },
-                    "enriched": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Nombre de jeux effectivement enrichis"
-                    },
-                    "notFound": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Nombre de jeux introuvables sur IGDB"
-                    },
-                    "failed": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Nombre de jeux dont le lot IGDB a echoue (a retenter)"
+                    "queued": {
+                      "type": "boolean",
+                      "description": "L'enrichissement est en file, traite en tache de fond",
+                      "enum": [
+                        true
+                      ]
                     }
                   },
                   "required": [
-                    "scanned",
-                    "mapped",
-                    "enriched",
-                    "notFound",
-                    "failed"
+                    "queued"
                   ],
                   "additionalProperties": false,
-                  "description": "Bilan d'une passe d'enrichissement IGDB"
+                  "description": "Accuse de reception de la mise en file d'un enrichissement IGDB"
                 }
               }
             }
           },
           "401": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "503": {
             "description": "Erreur",
             "content": {
               "application/json": {
@@ -8468,60 +8462,33 @@
         "tags": [
           "Admin"
         ],
-        "description": "Synchronise les metadonnees IGDB de tout le catalogue (jamais hydrates ou perimes). Reserve aux administrateurs.",
+        "description": "Met en file l'enrichissement IGDB de tout le catalogue (jamais hydrates ou perimes). Reponse 202 immediate. Reserve aux administrateurs.",
         "security": [
           {
             "bearerAuth": []
           }
         ],
         "responses": {
-          "200": {
-            "description": "Bilan d'une passe d'enrichissement IGDB",
+          "202": {
+            "description": "Accuse de reception de la mise en file d'un enrichissement IGDB",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "scanned": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Nombre de jeux candidats a l'enrichissement"
-                    },
-                    "mapped": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Nombre de jeux resolus vers un igdbId"
-                    },
-                    "enriched": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Nombre de jeux effectivement enrichis"
-                    },
-                    "notFound": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Nombre de jeux introuvables sur IGDB"
-                    },
-                    "failed": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Nombre de jeux dont le lot IGDB a echoue (a retenter)"
+                    "queued": {
+                      "type": "boolean",
+                      "description": "L'enrichissement est en file, traite en tache de fond",
+                      "enum": [
+                        true
+                      ]
                     }
                   },
                   "required": [
-                    "scanned",
-                    "mapped",
-                    "enriched",
-                    "notFound",
-                    "failed"
+                    "queued"
                   ],
                   "additionalProperties": false,
-                  "description": "Bilan d'une passe d'enrichissement IGDB"
+                  "description": "Accuse de reception de la mise en file d'un enrichissement IGDB"
                 }
               }
             }
@@ -8548,6 +8515,27 @@
             }
           },
           "403": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "503": {
             "description": "Erreur",
             "content": {
               "application/json": {

@@ -23,6 +23,8 @@ import { followRoutes } from "./modules/games/follow/follow.routes.js";
 import { gamesRoutes } from "./modules/games/games.routes.js";
 import { platformsRoutes } from "./modules/referentials/platforms.routes.js";
 import { genresRoutes } from "./modules/referentials/genres.routes.js";
+import { closeIgdbEnrichQueue } from "./lib/jobs/igdb-enrich.queue.js";
+import { startWorkers, type WorkerHandle } from "./lib/jobs/workers.js";
 import { scheduleReleaseRefresh } from "./modules/games/refresh/release-refresh.scheduler.js";
 
 const app = Fastify({
@@ -42,6 +44,14 @@ app.setValidatorCompiler(validatorCompiler);
 app.setSerializerCompiler(serializerCompiler);
 
 registerErrorHandler(app);
+
+// Worker dans le processus de l'API : dev et recette simple uniquement. Ne pas
+// le combiner avec `pnpm worker`, sinon deux workers se partagent la limite IGDB.
+let inlineWorker: WorkerHandle | null = null;
+app.addHook("onClose", async () => {
+  await inlineWorker?.close();
+  await closeIgdbEnrichQueue();
+});
 
 async function start() {
   // L'ordre d'enregistrement compte : CORS et Swagger d'abord (infra),
@@ -81,6 +91,11 @@ async function start() {
   await app.listen({ port, host: "0.0.0.0" });
   console.log(`API running on http://localhost:${port}`);
   console.log(`Docs on http://localhost:${port}/docs`);
+
+  if (process.env.JOBS_INLINE_WORKER === "true") {
+    inlineWorker = startWorkers(app.log);
+    app.log.info("worker de jobs demarre dans le processus de l'API");
+  }
 
   scheduleReleaseRefresh(app.log);
 }

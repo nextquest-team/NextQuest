@@ -10,8 +10,8 @@ import {
   getSteamLinkedAccount,
 } from "./steam.service.js";
 import { getImportStatus } from "./import-status.service.js";
-import { enrichGames } from "../../games/igdb/igdb.service.js";
-import { generateRecommendations } from "../../recommendations/generate.js";
+import { enqueueIgdbEnrich } from "../../../lib/jobs/igdb-enrich.queue.js";
+import { markEnrichStart } from "../../games/igdb/enrich-progress.js";
 import { requireAuth, userIdOf } from "../../../lib/guards.js";
 import { errorResponses } from "../../../lib/openapi.js";
 import {
@@ -216,15 +216,20 @@ export async function steamRoutes(app: FastifyInstance) {
         request.log,
       );
 
-      // Enrichissement IGDB suivi de la generation de recos en fire-and-forget :
-      // on ne bloque pas la reponse (l'user voit sa biblio tout de suite, les
-      // metadonnees et recos arrivent apres). Les passes sont idempotentes,
-      // un echec est rattrape au prochain import/declenchement manuel.
-      void enrichGames({ userId })
-        .then(() => generateRecommendations(userId, request.log))
-        .catch((err) => {
-          request.log.error({ err }, "Enrichissement/generation reco post-import echoue");
-        });
+      // Enrichissement IGDB puis recos via la file de jobs : on ne bloque pas la
+      // reponse (l'user voit sa biblio tout de suite, metadonnees et recos arrivent
+      // apres). Les passes sont idempotentes.
+      // On ecrit d'abord un etat "running" : la modale du front se ferme sur "done",
+      // et un "done" laisse par un import precedent la fermerait avant le debut du job.
+      // enrichGames reecrit ensuite le vrai run.
+      try {
+        await markEnrichStart(userId, []);
+        await enqueueIgdbEnrich(userId, { thenRecommend: true });
+      } catch (err) {
+        // L'import est deja ecrit : un Redis en panne ne doit pas le faire echouer.
+        // Le prochain declenchement rattrapera l'enrichissement.
+        request.log.error({ err }, "Enfilement de l'enrichissement post-import echoue");
+      }
 
       return reply.send({ imported });
     },

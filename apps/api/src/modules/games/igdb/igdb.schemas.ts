@@ -55,14 +55,9 @@ export type IgdbSearchResults = z.infer<typeof igdbSearchResultsSchema>;
 
 // POST /users/me/library/enrich, POST /admin/games/enrich : bilan de la passe
 // d'enrichissement (cf. EnrichSummary dans igdb.service.ts).
-export const enrichSummarySchema = z
+export const enrichQueuedSchema = z
   .object({
-    scanned: z.number().int().describe("Nombre de jeux candidats a l'enrichissement"),
-    mapped: z.number().int().describe("Nombre de jeux resolus vers un igdbId"),
-    enriched: z.number().int().describe("Nombre de jeux effectivement enrichis"),
-    notFound: z.number().int().describe("Nombre de jeux introuvables sur IGDB"),
-    failed: z.number().int().describe("Nombre de jeux dont le lot IGDB a echoue (a retenter)"),
+    queued: z.literal(true).describe("L'enrichissement est en file, traite en tache de fond"),
   })
-  .describe("Bilan d'une passe d'enrichissement IGDB");
+  .describe("Accuse de reception de la mise en file d'un enrichissement IGDB");
 
-export type EnrichSummaryDTO = z.infer<typeof enrichSummarySchema>;

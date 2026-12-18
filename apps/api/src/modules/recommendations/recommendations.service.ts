@@ -4,6 +4,7 @@ import {
   games,
   genres,
   gameGenres,
+  userGames,
 } from "@nextquest/db";
 import { and, eq, isNull, inArray, desc, count, sql } from "drizzle-orm";
 import type { RECO_BUCKETS, FeedbackBody } from "./recommendations.schemas.js";
@@ -182,17 +183,53 @@ export async function getGroupedRecommendations(
 
 // Enregistre le feedback utilisateur (swipe) sur une reco.
 // Retourne true si la reco a ete trouvee et mise a jour, false sinon.
+// "added" (accepter la quete) met aussi le jeu dans la collection (issue #108),
+// dans la meme transaction : web et mobile en profitent sans second appel.
 export async function recordFeedback(
   userId: string,
   recoId: string,
   action: FeedbackBody["action"],
 ): Promise<boolean> {
-  const updated = await db
-    .update(recommendations)
-    .set({ feedback: action, feedbackAt: new Date() })
-    .where(and(eq(recommendations.id, recoId), eq(recommendations.userId, userId)))
-    .returning({ id: recommendations.id });
-  return updated.length > 0;
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(recommendations)
+      .set({ feedback: action, feedbackAt: new Date() })
+      .where(and(eq(recommendations.id, recoId), eq(recommendations.userId, userId)))
+      .returning({ gameId: recommendations.gameId });
+    if (!updated) return false;
+    if (action === "added") await addAcceptedGame(tx, userId, updated.gameId);
+    return true;
+  });
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// Met le jeu d'une quete acceptee dans la collection :
+// - deja present et visible (quelle que soit la plateforme) : rien a faire ;
+// - present mais ignore : on le reactive, statut et historique intacts ;
+// - absent : nouvelle ligne "a faire", sans plateforme ni service (ajout manuel).
+// La contrainte unique (user, jeu, plateforme) ne protege pas les lignes sans
+// plateforme (NULL distincts pour Postgres). Le verrou consultatif, pris par
+// couple user + jeu et relache au commit, serialise deux acceptations
+// simultanees (double clic, meme jeu propose dans deux buckets) : la seconde
+// attend la premiere et voit sa ligne.
+async function addAcceptedGame(tx: Tx, userId: string, gameId: string): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`collection:${userId}:${gameId}`}, 0))`,
+  );
+  const owned = await tx
+    .select({ id: userGames.id, excludedAt: userGames.excludedAt })
+    .from(userGames)
+    .where(and(eq(userGames.userId, userId), eq(userGames.gameId, gameId)))
+    .orderBy(sql`${userGames.excludedAt} desc nulls first`);
+  if (owned.length === 0) {
+    await tx.insert(userGames).values({ userId, gameId, status: "backlog" });
+    return;
+  }
+  const [first] = owned;
+  if (first.excludedAt === null) return;
+  // Toutes ignorees : on reactive la derniere ignoree.
+  await tx.update(userGames).set({ excludedAt: null }).where(eq(userGames.id, first.id));
 }
 
 // Refresh : passe les recos affichees (skip) sans les decider, puis renvoie le set

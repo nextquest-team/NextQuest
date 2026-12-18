@@ -35,6 +35,39 @@ describe("runAccountPurgeWithLock", () => {
     expect(await redis.get(ACCOUNT_PURGE_LOCK_KEY)).toBe("1");
   });
 
+  // Casse : le verrou n'est pas pose (ou liberable par n'importe qui) : deux
+  // instances purgent en meme temps.
+  it("deux runs simultanes : un seul s'execute", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const run = vi.fn(async () => {
+      await gate;
+      return { purged: 1, skipped: 0 };
+    });
+
+    const first = runAccountPurgeWithLock(noopLog, run);
+    const second = await runAccountPurgeWithLock(noopLog, run);
+    release();
+
+    expect(second).toBeNull();
+    expect(await first).toEqual({ purged: 1, skipped: 0 });
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  // Casse : DEL inconditionnel (defaut G) : un run plus long que le TTL efface
+  // le verrou pris entre-temps par une autre instance.
+  it("un run qui a perdu son verrou n'efface pas celui d'une autre instance", async () => {
+    const run = vi.fn(async () => {
+      // Le verrou a expire, une autre instance l'a repris avec SA valeur.
+      await redis.set(ACCOUNT_PURGE_LOCK_KEY, "autre-instance", "EX", 60);
+      return { purged: 0, skipped: 0 };
+    });
+
+    await runAccountPurgeWithLock(noopLog, run);
+
+    expect(await redis.get(ACCOUNT_PURGE_LOCK_KEY)).toBe("autre-instance");
+  });
+
   it("relache le verrou meme si le run echoue", async () => {
     const run = vi.fn(async () => {
       throw new Error("boom");

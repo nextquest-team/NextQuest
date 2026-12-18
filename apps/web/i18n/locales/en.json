@@ -267,6 +267,7 @@
     "releaseUnknown": "Unknown date"
   },
   "common": {
-    "loading": "Loading"
+    "loading": "Loading",
+    "deletedUser": "Deleted user"
   }
 }

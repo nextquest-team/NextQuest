@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { db, users, sessions, gdprRequests } from "@nextquest/db";
 import { eq, and, isNotNull } from "drizzle-orm";
+import { drainBackgroundJobs } from "../../../lib/background.js";
+import { setMailTransportForTests } from "../../../lib/mail/mailer.js";
+import { MemoryMailTransport } from "../../../lib/mail/memory.transport.js";
 import {
   softDeleteAccount,
   findPendingDeletionByEmail,
@@ -69,10 +72,15 @@ describe("softDeleteAccount", () => {
     expect(requests[0].status).toBe("pending");
   });
 
-  it("idempotent : un second appel renvoie le meme purgeAfter sans nouvelle ligne gdpr", async () => {
+  it("idempotent : un second appel renvoie le meme purgeAfter sans nouvelle ligne gdpr ni second email", async () => {
+    const mail = new MemoryMailTransport();
+    setMailTransportForTests(mail);
     const user = await createTestUser();
     const first = await softDeleteAccount(user.id);
     const second = await softDeleteAccount(user.id);
+    await drainBackgroundJobs();
+    setMailTransportForTests(null);
+    expect(mail.sent).toHaveLength(1);
     expect(second.deletedAt.getTime()).toBe(first.deletedAt.getTime());
     const requests = await db.select().from(gdprRequests).where(eq(gdprRequests.userId, user.id));
     expect(requests).toHaveLength(1);
@@ -112,9 +120,9 @@ describe("findPendingDeletionById", () => {
 describe("restoreAccount", () => {
   it("annule le soft delete et passe la demande gdpr en rejected", async () => {
     const user = await createTestUser();
-    await softDeleteAccount(user.id);
+    const { deletedAt } = await softDeleteAccount(user.id);
 
-    expect(await restoreAccount(user.id)).toBe("restored");
+    expect(await restoreAccount(user.id, deletedAt.getTime())).toBe("restored");
 
     const [row] = await db.select().from(users).where(eq(users.id, user.id));
     expect(row.deletedAt).toBeNull();
@@ -126,9 +134,9 @@ describe("restoreAccount", () => {
   it("gone si la grace est expiree ou le compte deja actif", async () => {
     const user = await createTestUser();
     await db.update(users).set({ deletedAt: new Date(Date.now() - 31 * 86400000) }).where(eq(users.id, user.id));
-    expect(await restoreAccount(user.id)).toBe("gone");
+    expect(await restoreAccount(user.id, Date.now() - 31 * 86400000)).toBe("gone");
 
     const active = await createTestUser();
-    expect(await restoreAccount(active.id)).toBe("gone");
+    expect(await restoreAccount(active.id, Date.now())).toBe("gone");
   });
 });

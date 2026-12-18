@@ -115,7 +115,7 @@ export async function requestEmailVerification(email: string, log?: WarnLogger):
 }
 
 // Une grace expiree (purge en retard) ne rouvre rien : meme horloge que la purge, celle de Postgres.
-const graceCutoffSql = () => sql`now() - make_interval(days => ${accountPurgeGraceDays()})`;
+export const graceCutoffSql = () => sql`now() - make_interval(days => ${accountPurgeGraceDays()})`;
 
 // Travail d'arriere-plan de POST /auth/forgot-password. Un compte en grace peut
 // reinitialiser son mot de passe (sinon il ne pourrait plus se connecter pour se restaurer).
@@ -217,7 +217,7 @@ async function consumeToken(
   return { userId, email: user.email, emailVerified: user.emailVerified, locale: user.locale };
 }
 
-async function invalidateActiveTokens(tx: Tx, userId: string, types: AccountTokenType[]) {
+export async function invalidateActiveTokens(tx: Tx, userId: string, types: AccountTokenType[]) {
   for (const type of types) {
     await tx
       .update(verificationTokens)

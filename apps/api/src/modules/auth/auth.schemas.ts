@@ -87,11 +87,20 @@ export const authTokensSchema = z
   })
   .describe("Session authentifiee : profil et tokens");
 
-// Suppression de compte : mot de passe requis pour les comptes locaux
-// (verifie dans le handler, pas ici : les comptes OAuth n'en ont pas).
+// Suppression de compte : le mot de passe (compte local) ou le pseudo recopie
+// (compte sans mot de passe) sont verifies dans le handler, qui seul connait le type de compte.
 export const deleteAccountSchema = z
-  .object({ password: z.string().min(1).optional() })
+  .object({
+    password: z.string().min(1).max(128).optional(),
+    confirmUsername: z.string().min(1).max(30).optional(),
+  })
   .nullish();
+
+// Confirmation refusee (mauvais mot de passe, pseudo different, compte verrouille).
+// Jamais 401 : le client web prendrait un 401 pour un jeton expire.
+export const invalidConfirmationSchema = z
+  .object({ error: z.literal("invalidConfirmation") })
+  .describe("Confirmation de suppression refusee");
 
 export const deletionResultSchema = z
   .object({

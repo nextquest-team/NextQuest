@@ -267,6 +267,7 @@
     "releaseUnknown": "Date inconnue"
   },
   "common": {
-    "loading": "Chargement en cours"
+    "loading": "Chargement en cours",
+    "deletedUser": "Utilisateur supprimé"
   }
 }

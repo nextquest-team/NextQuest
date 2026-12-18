@@ -345,7 +345,7 @@ Table games {
   igdb_rating_count int [note: 'Nombre de votes IGDB. Seuil minimum pour la reco (#58) : eviter de recommander sur note en base faible']
   igdb_hypes int [note: 'Nombre d anticipations IGDB (follows pre-sortie). Signal de popularite pour les jeux pas encore notes, exploite par la reco (#58). Rafraichi quotidiennement par le cron de refresh des sorties (in-process, verrou Redis, cf. release-refresh.scheduler)']
   is_custom boolean [default: false]
-  created_by uuid [ref: > users.id, note: 'Createur du jeu custom. Seul created_by peut modifier un jeu is_custom=true']
+  created_by uuid [ref: > users.id, note: 'Createur du jeu custom. Seul created_by peut modifier un jeu is_custom=true. SET NULL par la FK, mais la purge du compte SUPPRIME ses jeux custom (is_custom et created_by = user) : donnee personnelle, collections en cascade. Les jeux du catalogue gardent leur created_by a NULL.']
   visibility visibility_enum [default: 'private', note: 'Visibilite des jeux custom uniquement']
   last_synced_at timestamptz
   created_at timestamptz [default: `now()`]
@@ -571,7 +571,7 @@ Table conversation_members {
 Table messages {
   id uuid [pk]
   conversation_id uuid [ref: > conversations.id, not null]
-  sender_id uuid [ref: > users.id, note: 'SET NULL a la suppression du user -- message conserve anonymise']
+  sender_id uuid [ref: > users.id, note: 'SET NULL a la purge du user -- message conserve, auteur anonymise. Regle d affichage (cle i18n common.deletedUser, Utilisateur supprime) : afficher cette mention quand sender_id est NULL ET quand l expediteur a un deleted_at non nul (compte en grace de suppression, pas encore purge). Aucune API de messagerie n existe encore : le futur module applique cette regle.']
   content text [not null, note: 'CHECK (length(content) <= 5000)']
   deleted_at timestamptz [note: 'Soft delete -- reste en BDD mais pas affiche']
   created_at timestamptz [default: `now()`]
@@ -783,7 +783,7 @@ Table reports {
 //
 // SET NULL (contributions publiques / traces d'audit) :
 //   messages.sender_id            -> SET NULL
-//   games.created_by              -> SET NULL
+//   games.created_by              -> SET NULL (sauf jeux custom : supprimes par la purge, voir games)
 //   audit_logs.user_id            -> SET NULL
 //   gdpr_requests.user_id         -> SET NULL
 //   gdpr_requests.processed_by   -> SET NULL

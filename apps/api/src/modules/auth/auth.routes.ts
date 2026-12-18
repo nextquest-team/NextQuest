@@ -19,6 +19,7 @@ import {
 } from "./auth.schemas.js";
 import { signAccessToken } from "../../lib/access-token.js";
 import { requireAuth } from "../../lib/guards.js";
+import { getRevokedBefore } from "../../lib/session-revocation.js";
 import { userDTOSchema } from "../users/users.dto.js";
 import { errorResponses, noContentSchema, validationErrorSchema } from "../../lib/openapi.js";
 import {
@@ -44,6 +45,7 @@ import {
   verifyPendingDeletionCredentials,
   purgeAfterOf,
   restoreAccount,
+  signRestoreToken,
 } from "../users/account-deletion.service.js";
 
 // Cookie httpOnly + secure + sameSite strict = protection XSS + CSRF
@@ -150,10 +152,7 @@ export async function authRoutes(app: FastifyInstance) {
       // comptes actifs (compteur + verrou 15 min) -- voir le service.
       const pending = await verifyPendingDeletionCredentials(input.email, input.password);
       if (pending) {
-        const restoreToken = app.jwt.sign(
-          { sub: pending.id, purpose: RESTORE_TOKEN_PURPOSE },
-          { expiresIn: "15m" },
-        );
+        const restoreToken = signRestoreToken(app, pending.id, pending.deletedAt);
         return reply.code(403).send({
           error: "accountPendingDeletion" as const,
           deletedAt: pending.deletedAt.toISOString(),
@@ -209,17 +208,29 @@ export async function authRoutes(app: FastifyInstance) {
       },
     },
     async (request, reply) => {
-      let claims: { sub?: string; purpose?: string };
+      let claims: { sub?: string; purpose?: string; deletedAtMs?: unknown; iatMs?: unknown };
       try {
         claims = app.jwt.verify(request.body.restoreToken);
       } catch {
         return reply.code(401).send({ error: "Restore token invalide ou expire" });
       }
-      if (claims.purpose !== RESTORE_TOKEN_PURPOSE || !claims.sub) {
+      if (
+        claims.purpose !== RESTORE_TOKEN_PURPOSE ||
+        !claims.sub ||
+        typeof claims.deletedAtMs !== "number" ||
+        typeof claims.iatMs !== "number"
+      ) {
         return reply.code(401).send({ error: "Restore token invalide ou expire" });
       }
 
-      const outcome = await restoreAccount(claims.sub);
+      // Un jeton emis avant la derniere revocation du compte (reinitialisation
+      // du mot de passe, nouvelle suppression) ne vaut plus rien.
+      const revokedBefore = await getRevokedBefore(claims.sub, request.log);
+      if (revokedBefore !== null && claims.iatMs <= revokedBefore) {
+        return reply.code(401).send({ error: "Restore token invalide ou expire" });
+      }
+
+      const outcome = await restoreAccount(claims.sub, claims.deletedAtMs);
       if (outcome === "gone") {
         return reply.code(410).send({ error: "Grace expiree ou compte deja restaure" });
       }

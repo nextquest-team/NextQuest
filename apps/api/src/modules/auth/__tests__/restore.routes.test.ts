@@ -1,6 +1,11 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { db, users, authProviders, sessions } from "@nextquest/db";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { db, users, authProviders, sessions, verificationTokens } from "@nextquest/db";
 import { eq } from "drizzle-orm";
+import { redis } from "../../../lib/redis.js";
+import { drainBackgroundJobs } from "../../../lib/background.js";
+import { setMailTransportForTests } from "../../../lib/mail/mailer.js";
+import { MemoryMailTransport } from "../../../lib/mail/memory.transport.js";
+import { issueToken } from "../account-tokens.service.js";
 import Fastify from "fastify";
 import { validatorCompiler, serializerCompiler } from "fastify-type-provider-zod";
 import { registerJwt } from "../../../plugins/jwt.js";
@@ -11,6 +16,7 @@ import { registerSwagger } from "../../../plugins/swagger.js";
 import { authRoutes } from "../auth.routes.js";
 import { softDeleteAccount } from "../../users/account-deletion.service.js";
 import { RESTORE_TOKEN_PURPOSE } from "../auth.schemas.js";
+import { signRestoreToken } from "../../users/account-deletion.service.js";
 import { signAccessToken } from "../../../lib/access-token.js";
 
 async function buildApp() {
@@ -28,15 +34,24 @@ async function buildApp() {
 }
 
 async function cleanup() {
+  const keys = await redis.keys("auth:revoked-before:*");
+  if (keys.length > 0) await redis.del(...keys);
+  setMailTransportForTests(new MemoryMailTransport());
+  await db.delete(verificationTokens);
   await db.delete(sessions);
   await db.delete(authProviders);
   await db.delete(users);
 }
 
 const PASSWORD = "Test1234!";
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("POST /api/auth/restore", () => {
   beforeEach(cleanup);
+  afterEach(async () => {
+    await drainBackgroundJobs();
+    setMailTransportForTests(null);
+  });
 
   it("200 : restaure le compte et reconnecte (tokens + cookie)", async () => {
     const app = await buildApp();
@@ -51,12 +66,10 @@ describe("POST /api/auth/restore", () => {
       },
     });
     const { user } = JSON.parse(registerRes.body);
-    await softDeleteAccount(user.id);
+    const { deletedAt } = await softDeleteAccount(user.id);
 
-    const restoreToken = app.jwt.sign(
-      { sub: user.id, purpose: RESTORE_TOKEN_PURPOSE },
-      { expiresIn: "15m" },
-    );
+    await sleep(5); // le jeton doit etre emis apres la revocation posee par la suppression
+    const restoreToken = signRestoreToken(app, user.id, deletedAt);
 
     const res = await app.inject({
       method: "POST",
@@ -170,10 +183,8 @@ describe("POST /api/auth/restore", () => {
     const expiredDeletedAt = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
     await db.update(users).set({ deletedAt: expiredDeletedAt }).where(eq(users.id, user.id));
 
-    const restoreToken = app.jwt.sign(
-      { sub: user.id, purpose: RESTORE_TOKEN_PURPOSE },
-      { expiresIn: "15m" },
-    );
+    await sleep(5);
+    const restoreToken = signRestoreToken(app, user.id, expiredDeletedAt);
 
     const res = await app.inject({
       method: "POST",
@@ -197,12 +208,10 @@ describe("POST /api/auth/restore", () => {
       },
     });
     const { user } = JSON.parse(registerRes.body);
-    await softDeleteAccount(user.id);
+    const { deletedAt } = await softDeleteAccount(user.id);
 
-    const restoreToken = app.jwt.sign(
-      { sub: user.id, purpose: RESTORE_TOKEN_PURPOSE },
-      { expiresIn: "15m" },
-    );
+    await sleep(5); // le jeton doit etre emis apres la revocation posee par la suppression
+    const restoreToken = signRestoreToken(app, user.id, deletedAt);
 
     const first = await app.inject({
       method: "POST",
@@ -217,5 +226,93 @@ describe("POST /api/auth/restore", () => {
       payload: { restoreToken },
     });
     expect(second.statusCode).toBe(410);
+  });
+});
+
+// Un restore token ne vaut que pour LA suppression qu'il annule, et tant que rien
+// n'a revoque le compte depuis son emission (R6).
+describe("POST /api/auth/restore : jetons rejoues ou perimes", () => {
+  beforeEach(cleanup);
+  afterEach(async () => {
+    await drainBackgroundJobs();
+    setMailTransportForTests(null);
+  });
+
+  async function pendingAccount(app: Awaited<ReturnType<typeof buildApp>>, name: string) {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/auth/register",
+      payload: { email: `${name}@test.com`, username: name, password: PASSWORD },
+    });
+    const { user } = res.json();
+    const { deletedAt } = await softDeleteAccount(user.id);
+    await sleep(5);
+    return { user, deletedAt };
+  }
+
+  const restore = (app: Awaited<ReturnType<typeof buildApp>>, restoreToken: string) =>
+    app.inject({ method: "POST", url: "/api/auth/restore", payload: { restoreToken } });
+
+  // Casse : le jeton d'une premiere grace restaure une seconde suppression (defaut E).
+  it("un jeton emis avant une seconde suppression est refuse et le compte reste supprime", async () => {
+    const app = await buildApp();
+    const { user, deletedAt } = await pendingAccount(app, "twice");
+    const oldToken = signRestoreToken(app, user.id, deletedAt);
+    expect((await restore(app, oldToken)).statusCode).toBe(200);
+
+    await sleep(5);
+    await softDeleteAccount(user.id); // seconde suppression
+    const res = await restore(app, oldToken);
+
+    expect(res.statusCode).toBe(401);
+    const [row] = await db.select().from(users).where(eq(users.id, user.id));
+    expect(row.deletedAt).not.toBeNull();
+  });
+
+  // Casse : l'egalite stricte sur deletedAtMs disparait ; la cle Redis (TTL 16 min)
+  // ne couvre alors plus que la premiere quart d'heure. On la supprime pour
+  // isoler le controle de la date.
+  it("un jeton portant la date d'une autre suppression est refuse en 410 meme sans cle de revocation", async () => {
+    const app = await buildApp();
+    const { user, deletedAt } = await pendingAccount(app, "datemismatch");
+    const staleToken = signRestoreToken(app, user.id, new Date(deletedAt.getTime() - 60_000));
+    await redis.del(`auth:revoked-before:${user.id}`);
+
+    const res = await restore(app, staleToken);
+
+    expect(res.statusCode).toBe(410);
+    const [row] = await db.select().from(users).where(eq(users.id, user.id));
+    expect(row.deletedAt).not.toBeNull();
+  });
+
+  // Casse : le controle de revocation disparait ; un reset de mot de passe (compte
+  // pris par un tiers puis recupere) laisserait le jeton voler le compte.
+  it("un jeton emis avant une reinitialisation du mot de passe est refuse", async () => {
+    const app = await buildApp();
+    const { user, deletedAt } = await pendingAccount(app, "afterreset");
+    const token = signRestoreToken(app, user.id, deletedAt);
+    await sleep(5);
+
+    const resetToken = await issueToken(user.id, "password_reset", user.email);
+    const reset = await app.inject({
+      method: "POST",
+      url: "/api/auth/reset-password",
+      payload: { token: resetToken, password: "Nouveau5678!" },
+    });
+    expect(reset.statusCode).toBe(204);
+
+    const res = await restore(app, token);
+    expect(res.statusCode).toBe(401);
+    const [row] = await db.select().from(users).where(eq(users.id, user.id));
+    expect(row.deletedAt).not.toBeNull();
+  });
+
+  // Casse : un jeton sans deletedAtMs (ancien format) serait traite comme valide.
+  it("un jeton sans date de suppression ni instant d'emission est refuse", async () => {
+    const app = await buildApp();
+    const { user } = await pendingAccount(app, "oldformat");
+    const legacy = app.jwt.sign({ sub: user.id, purpose: RESTORE_TOKEN_PURPOSE }, { expiresIn: "15m" });
+
+    expect((await restore(app, legacy)).statusCode).toBe(401);
   });
 });

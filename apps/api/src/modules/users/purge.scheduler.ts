@@ -3,6 +3,7 @@
 // avec plusieurs instances API (deploiement futur) ; TTL largement superieur a
 // la duree max d'un run pour eviter tout deadlock apres un crash. Migration
 // prevue si besoin : brancher runAccountPurgeWithLock sur un worker BullMQ.
+import { randomUUID } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
 import { redis } from "../../lib/redis.js";
 import { purgeExpiredAccounts, type PurgeSummary } from "./purge.service.js";
@@ -10,11 +11,22 @@ import { purgeExpiredAccounts, type PurgeSummary } from "./purge.service.js";
 export const ACCOUNT_PURGE_LOCK_KEY = "locks:account-purge";
 const LOCK_TTL_SECONDS = 3600;
 
+// Compare-and-delete atomique : on ne libere le verrou que s'il porte encore
+// NOTRE valeur. Apres un run plus long que le TTL, le verrou appartient peut-etre
+// deja a une autre instance : un DEL inconditionnel l'effacerait.
+const RELEASE_LOCK_SCRIPT = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+else
+  return 0
+end`;
+
 export async function runAccountPurgeWithLock(
   log: FastifyBaseLogger,
   run: () => Promise<PurgeSummary> = () => purgeExpiredAccounts(log),
 ): Promise<PurgeSummary | null> {
-  const acquired = await redis.set(ACCOUNT_PURGE_LOCK_KEY, "1", "EX", LOCK_TTL_SECONDS, "NX");
+  const lockValue = randomUUID();
+  const acquired = await redis.set(ACCOUNT_PURGE_LOCK_KEY, lockValue, "EX", LOCK_TTL_SECONDS, "NX");
   if (acquired !== "OK") {
     log.info("purge comptes : verrou deja pris, run saute");
     return null;
@@ -24,7 +36,7 @@ export async function runAccountPurgeWithLock(
     log.info(summary, "purge comptes terminee");
     return summary;
   } finally {
-    await redis.del(ACCOUNT_PURGE_LOCK_KEY);
+    await redis.eval(RELEASE_LOCK_SCRIPT, 1, ACCOUNT_PURGE_LOCK_KEY, lockValue);
   }
 }
 

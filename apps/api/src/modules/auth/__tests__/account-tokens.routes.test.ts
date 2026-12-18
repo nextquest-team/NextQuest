@@ -395,6 +395,9 @@ describe("reinitialisation du mot de passe", () => {
     const app = await buildApp();
     const { user } = await register(app);
     await softDeleteAccount(user.id);
+    // L'email de demande de suppression part aussi : on ne garde que celui du reset.
+    await drainBackgroundJobs();
+    mail.clear();
 
     const duringGrace = await resetTokenFor(app, "joueur@test.com");
     expect((await post(app, "/auth/reset-password", { token: duringGrace, password: NEW_PASSWORD })).statusCode).toBe(204);

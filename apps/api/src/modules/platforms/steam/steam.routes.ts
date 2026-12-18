@@ -1,11 +1,13 @@
 import type { FastifyInstance } from "fastify";
 import { buildSteamLoginUrl, verifySteamAssertion } from "./steam.openid.js";
-import { getOwnedGames, getPlayerSummary } from "./steam.client.js";
+import { getPlayerSummary } from "./steam.client.js";
+import { steamAdapter } from "./steam.adapter.js";
+import { importLibrary } from "../core/library-import.service.js";
 import {
   linkSteamAccount,
   unlinkSteamAccount,
   getSteamConnection,
-  importSteamLibrary,
+  getSteamLinkedAccount,
 } from "./steam.service.js";
 import { getImportStatus } from "./import-status.service.js";
 import { enrichGames } from "../../games/igdb/igdb.service.js";
@@ -185,17 +187,14 @@ export async function steamRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const userId = userIdOf(request);
 
-      const conn = await getSteamConnection(userId);
-      if (!conn) {
+      const account = await getSteamLinkedAccount(userId);
+      if (!account) {
         return reply.code(409).send({ error: "Aucun compte Steam lie" });
       }
 
       let ownedGames;
       try {
-        ownedGames = await getOwnedGames(
-          conn.steamId,
-          process.env.STEAM_API_KEY ?? "",
-        );
+        ownedGames = await steamAdapter.fetchLibrary(account);
       } catch {
         return reply.code(502).send({
           error: "Steam est temporairement indisponible. Reessaie plus tard.",
@@ -210,7 +209,12 @@ export async function steamRoutes(app: FastifyInstance) {
         });
       }
 
-      const imported = await importSteamLibrary(userId, ownedGames);
+      const { imported } = await importLibrary(
+        userId,
+        steamAdapter,
+        ownedGames,
+        request.log,
+      );
 
       // Enrichissement IGDB suivi de la generation de recos en fire-and-forget :
       // on ne bloque pas la reponse (l'user voit sa biblio tout de suite, les

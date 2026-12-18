@@ -297,3 +297,19 @@
 **Suivi sur Trello** -- Une carte par story (critères en liste à cocher) et une carte par livraison passée, rangées en Backlog produit, Backlog JB, Backlog Loreleï, En cours, En revue, Fait. Les anciennes cartes sont archivées, pas supprimées.
 
 **Diaporama des user stories (`presentation/user-stories/`)** -- Support de la présentation du 20/11 : le parcours d'une joueuse en cinq stories (inscription, import Steam, statut, suivi des sorties, recommandations) avec les écrans réels, la carte des épics et le backlog complet en annexe. Même design system que le web, scène 1920x1080 mise à l'échelle, export PDF possible.
+
+**Migration Nuxt 3 vers Nuxt 4 (#161)** -- `nuxt` passe en `^4.6.4` et `vue-router` en `^5.4.0` ; Nuxt 4.6 exige `vite ^8.3.5`, l'override est donc figé en exact 8.3.8. Je retire les deux contournements Nuxt 3 de `nuxt.config.ts` (`workspaceDir` et le hook `vite:extendConfig`) : le HMR vérifié dans un vrai navigateur ne produit plus l'erreur `handleUpgrade`. Les 8 alertes Dependabot visant `nuxt` < 4 disparaissent.
+
+**Ce que Nuxt 4 a cassé côté code** -- `noUncheckedIndexedAccess` est actif dans son tsconfig (des `!` dans 13 fichiers de tests, un `?.` dans `useFocusTrap`), et `$fetch` est désormais un auto-import de `#build/fetch` : `vi.stubGlobal('$fetch')` ne l'atteint plus, `useAuth.test.ts` passe par `mockNuxtImport('$fetch')`. Les tests de stores ont besoin de l'environnement `nuxt`. Reste un avertissement `useLayout` (Vuetify entre en collision avec l'auto-import natif), sans effet.
+
+## 10 decembre 2026
+
+**Pourquoi les failles revenaient malgre l'auto-merge Dependabot** -- Les 27 alertes ouvertes visaient toutes des dependances indirectes, que les PR Dependabot de version ne touchent pas ; nos overrides plafonnes et le refus des majeures bloquaient aussi ses PR de securite. Les deux PR groupees (#179, #180) etaient rouges : react-native monte seul hors du SDK Expo (TS7016 au typecheck mobile).
+
+**Dependabot recadre** -- react-native, react et `@types/react` ne montent plus qu'avec le SDK Expo, `expo`/`expo-*` en correctifs seulement, et le groupe `minor-and-patch` exclut explicitement les paquets sensibles (vuetify ressortait dans les deux groupes).
+
+**pnpm 12 + 18 alertes corrigees** -- Passage de pnpm 10 a 12 (`.npmrc` replie dans `pnpm-workspace.yaml`, `allowBuilds` remplace `onlyBuiltDependencies`, `pnpm/action-setup` v6.1.1). Overrides releves avec plafond de majeure : cross-spawn, ws, terser, node-forge, minimatch, vue-i18n/@intlify, tar 7.x. Restent tar 8 et glob 14, que seule une montee du SDK Expo debloquera.
+
+**Audit quotidien automatique** -- Nouveau workflow : `pnpm audit --fix=update` corrige dans les plages declarees et ouvre une PR qui ne touche que le lockfile (fusion seule si pas de majeure, pas de nouveau paquet, versions de plus de 3 jours). Le reste va dans une issue suivie. Fusion sans humain si on branche une GitHub App, procedure dans `docs/setup-github.md`.
+
+**SDK Expo 58 et fin des alertes tar** -- L'app mobile passe du SDK 52 au 58 (react-native 0.88.2, React 19.3) : react-native 0.86 tournait hors SDK depuis une montée isolée de Dependabot, et `main` pointait vers `expo-router`, absent. `tar` passe en 8.x pour son seul parent `@mapbox/node-pre-gyp` (n'utilise que `extract`/`create`, build CJS conservé), prouvé par le build Nitro. `@vue/test-utils` 2.6 sort glob de la plage vulnérable. Restent 2 avis modérés sur glob, sans correctif hors majeure, suivis dans l'issue de l'audit quotidien.

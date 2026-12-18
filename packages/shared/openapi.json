@@ -82,7 +82,7 @@
                   "email": {
                     "type": "string",
                     "format": "email",
-                    "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                   },
                   "username": {
                     "type": "string",
@@ -136,7 +136,7 @@
                         "email": {
                           "type": "string",
                           "format": "email",
-                          "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                           "description": "Adresse email"
                         },
                         "username": {
@@ -144,15 +144,11 @@
                           "description": "Nom d'utilisateur"
                         },
                         "displayName": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Nom d'affichage"
+                          "description": "Nom d'affichage",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "locale": {
                           "type": "string",
@@ -306,7 +302,7 @@
                   "email": {
                     "type": "string",
                     "format": "email",
-                    "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                   },
                   "password": {
                     "type": "string",
@@ -341,7 +337,7 @@
                         "email": {
                           "type": "string",
                           "format": "email",
-                          "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                           "description": "Adresse email"
                         },
                         "username": {
@@ -349,15 +345,11 @@
                           "description": "Nom d'utilisateur"
                         },
                         "displayName": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Nom d'affichage"
+                          "description": "Nom d'affichage",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "locale": {
                           "type": "string",
@@ -526,7 +518,7 @@
                         "email": {
                           "type": "string",
                           "format": "email",
-                          "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                           "description": "Adresse email"
                         },
                         "username": {
@@ -534,15 +526,11 @@
                           "description": "Nom d'utilisateur"
                         },
                         "displayName": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Nom d'affichage"
+                          "description": "Nom d'affichage",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "locale": {
                           "type": "string",
@@ -703,7 +691,7 @@
                     "email": {
                       "type": "string",
                       "format": "email",
-                      "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                       "description": "Adresse email"
                     },
                     "username": {
@@ -711,59 +699,39 @@
                       "description": "Nom d'utilisateur unique"
                     },
                     "displayName": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Nom d'affichage public"
+                      "description": "Nom d'affichage public",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "avatarUrl": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "URL de l'avatar"
+                      "description": "URL de l'avatar",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "bio": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Biographie"
+                      "description": "Biographie",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "country": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Code pays ISO 3166-1 alpha-2"
+                      "description": "Code pays ISO 3166-1 alpha-2",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "birthdate": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de naissance (YYYY-MM-DD)"
+                      "description": "Date de naissance (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "favoritePlatform": {
                       "anyOf": [
@@ -946,7 +914,7 @@
                     "email": {
                       "type": "string",
                       "format": "email",
-                      "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                       "description": "Adresse email"
                     },
                     "username": {
@@ -954,59 +922,39 @@
                       "description": "Nom d'utilisateur unique"
                     },
                     "displayName": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Nom d'affichage public"
+                      "description": "Nom d'affichage public",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "avatarUrl": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "URL de l'avatar"
+                      "description": "URL de l'avatar",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "bio": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Biographie"
+                      "description": "Biographie",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "country": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Code pays ISO 3166-1 alpha-2"
+                      "description": "Code pays ISO 3166-1 alpha-2",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "birthdate": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de naissance (YYYY-MM-DD)"
+                      "description": "Date de naissance (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "favoritePlatform": {
                       "anyOf": [
@@ -1306,7 +1254,7 @@
                     "email": {
                       "type": "string",
                       "format": "email",
-                      "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                       "description": "Adresse email"
                     },
                     "username": {
@@ -1314,59 +1262,39 @@
                       "description": "Nom d'utilisateur unique"
                     },
                     "displayName": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Nom d'affichage public"
+                      "description": "Nom d'affichage public",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "avatarUrl": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "URL de l'avatar"
+                      "description": "URL de l'avatar",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "bio": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Biographie"
+                      "description": "Biographie",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "country": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Code pays ISO 3166-1 alpha-2"
+                      "description": "Code pays ISO 3166-1 alpha-2",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "birthdate": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de naissance (YYYY-MM-DD)"
+                      "description": "Date de naissance (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "favoritePlatform": {
                       "anyOf": [
@@ -1653,7 +1581,7 @@
                     "email": {
                       "type": "string",
                       "format": "email",
-                      "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                       "description": "Adresse email"
                     },
                     "username": {
@@ -1661,59 +1589,39 @@
                       "description": "Nom d'utilisateur unique"
                     },
                     "displayName": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Nom d'affichage public"
+                      "description": "Nom d'affichage public",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "avatarUrl": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "URL de l'avatar"
+                      "description": "URL de l'avatar",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "bio": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Biographie"
+                      "description": "Biographie",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "country": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Code pays ISO 3166-1 alpha-2"
+                      "description": "Code pays ISO 3166-1 alpha-2",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "birthdate": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de naissance (YYYY-MM-DD)"
+                      "description": "Date de naissance (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "favoritePlatform": {
                       "anyOf": [
@@ -2152,26 +2060,18 @@
                       "description": "Un compte Steam est-il lie"
                     },
                     "steamId": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Identifiant Steam (SteamID64), null si non lie"
+                      "description": "Identifiant Steam (SteamID64), null si non lie",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "personaName": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Pseudo Steam public, null si non lie"
+                      "description": "Pseudo Steam public, null si non lie",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -2427,15 +2327,11 @@
                             "description": "Identifiant du jeu"
                           },
                           "coverUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "URL de la jaquette, null si pas encore recuperee"
+                            "description": "URL de la jaquette, null si pas encore recuperee",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "isEnriched": {
                             "type": "boolean",
@@ -2562,37 +2458,25 @@
                       "description": "Nouveau statut du jeu"
                     },
                     "startedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de debut (YYYY-MM-DD), posee a la 1re transition vers playing"
+                      "description": "Date de debut (YYYY-MM-DD), posee a la 1re transition vers playing",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "completedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de fin (YYYY-MM-DD), posee a la 1re transition vers completed"
+                      "description": "Date de fin (YYYY-MM-DD), posee a la 1re transition vers completed",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "updatedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de derniere modification (ISO 8601)"
+                      "description": "Date de derniere modification (ISO 8601)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -2872,74 +2756,50 @@
                             "description": "Statut courant du jeu"
                           },
                           "playtimeMinutes": {
-                            "anyOf": [
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Temps de jeu en minutes"
+                            "description": "Temps de jeu en minutes",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           },
                           "rating": {
-                            "anyOf": [
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Note personnelle (1-10)"
+                            "description": "Note personnelle (1-10)",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           },
                           "review": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Avis personnel"
+                            "description": "Avis personnel",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "isHidden": {
                             "type": "boolean",
                             "description": "Jeu masque de l'affichage public"
                           },
                           "startedAt": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Date de debut (YYYY-MM-DD)"
+                            "description": "Date de debut (YYYY-MM-DD)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "completedAt": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Date de fin (YYYY-MM-DD)"
+                            "description": "Date de fin (YYYY-MM-DD)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "addedAt": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Date d'ajout a la collection (ISO 8601)"
+                            "description": "Date d'ajout a la collection (ISO 8601)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "game": {
                             "type": "object",
@@ -2959,81 +2819,53 @@
                                 "description": "Slug du jeu"
                               },
                               "coverUrl": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "URL de la jaquette"
+                                "description": "URL de la jaquette",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "backgroundUrl": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "URL de l'image de fond"
+                                "description": "URL de l'image de fond",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "releaseDate": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Date de sortie (YYYY-MM-DD)"
+                                "description": "Date de sortie (YYYY-MM-DD)",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "developer": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Studio de developpement"
+                                "description": "Studio de developpement",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "publisher": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Editeur"
+                                "description": "Editeur",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "igdbRating": {
-                                "anyOf": [
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Note IGDB (0-100)"
+                                "description": "Note IGDB (0-100)",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
                               },
                               "igdbId": {
-                                "anyOf": [
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Identifiant IGDB brut : permet au front de recuperer le detail riche via GET /games/igdb/:igdbId. null = jeu custom ou non enrichi"
+                                "description": "Identifiant IGDB brut : permet au front de recuperer le detail riche via GET /games/igdb/:igdbId. null = jeu custom ou non enrichi",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
                               },
                               "isEnriched": {
                                 "type": "boolean",
@@ -3076,15 +2908,11 @@
                                     "description": "Code unique de la plateforme (ex: ps5)"
                                   },
                                   "iconUrl": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "URL de l'icone de la plateforme"
+                                    "description": "URL de l'icone de la plateforme",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -3359,74 +3187,50 @@
                       "description": "Statut courant du jeu"
                     },
                     "playtimeMinutes": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Temps de jeu en minutes"
+                      "description": "Temps de jeu en minutes",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "rating": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Note personnelle (1-10)"
+                      "description": "Note personnelle (1-10)",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "review": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Avis personnel"
+                      "description": "Avis personnel",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "isHidden": {
                       "type": "boolean",
                       "description": "Jeu masque de l'affichage public"
                     },
                     "startedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de debut (YYYY-MM-DD)"
+                      "description": "Date de debut (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "completedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de fin (YYYY-MM-DD)"
+                      "description": "Date de fin (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "addedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date d'ajout a la collection (ISO 8601)"
+                      "description": "Date d'ajout a la collection (ISO 8601)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "game": {
                       "type": "object",
@@ -3446,81 +3250,53 @@
                           "description": "Slug du jeu"
                         },
                         "coverUrl": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "URL de la jaquette"
+                          "description": "URL de la jaquette",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "backgroundUrl": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "URL de l'image de fond"
+                          "description": "URL de l'image de fond",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "releaseDate": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Date de sortie (YYYY-MM-DD)"
+                          "description": "Date de sortie (YYYY-MM-DD)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "developer": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Studio de developpement"
+                          "description": "Studio de developpement",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "publisher": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Editeur"
+                          "description": "Editeur",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "igdbRating": {
-                          "anyOf": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Note IGDB (0-100)"
+                          "description": "Note IGDB (0-100)",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
                         },
                         "igdbId": {
-                          "anyOf": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Identifiant IGDB brut : permet au front de recuperer le detail riche via GET /games/igdb/:igdbId. null = jeu custom ou non enrichi"
+                          "description": "Identifiant IGDB brut : permet au front de recuperer le detail riche via GET /games/igdb/:igdbId. null = jeu custom ou non enrichi",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
                         },
                         "isEnriched": {
                           "type": "boolean",
@@ -3563,15 +3339,11 @@
                               "description": "Code unique de la plateforme (ex: ps5)"
                             },
                             "iconUrl": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "description": "URL de l'icone de la plateforme"
+                              "description": "URL de l'icone de la plateforme",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -3853,74 +3625,50 @@
                       "description": "Statut courant du jeu"
                     },
                     "playtimeMinutes": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Temps de jeu en minutes"
+                      "description": "Temps de jeu en minutes",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "rating": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Note personnelle (1-10)"
+                      "description": "Note personnelle (1-10)",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "review": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Avis personnel"
+                      "description": "Avis personnel",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "isHidden": {
                       "type": "boolean",
                       "description": "Jeu masque de l'affichage public"
                     },
                     "startedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de debut (YYYY-MM-DD)"
+                      "description": "Date de debut (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "completedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de fin (YYYY-MM-DD)"
+                      "description": "Date de fin (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "addedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date d'ajout a la collection (ISO 8601)"
+                      "description": "Date d'ajout a la collection (ISO 8601)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "game": {
                       "type": "object",
@@ -3940,81 +3688,53 @@
                           "description": "Slug du jeu"
                         },
                         "coverUrl": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "URL de la jaquette"
+                          "description": "URL de la jaquette",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "backgroundUrl": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "URL de l'image de fond"
+                          "description": "URL de l'image de fond",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "releaseDate": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Date de sortie (YYYY-MM-DD)"
+                          "description": "Date de sortie (YYYY-MM-DD)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "developer": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Studio de developpement"
+                          "description": "Studio de developpement",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "publisher": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Editeur"
+                          "description": "Editeur",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "igdbRating": {
-                          "anyOf": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Note IGDB (0-100)"
+                          "description": "Note IGDB (0-100)",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
                         },
                         "igdbId": {
-                          "anyOf": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Identifiant IGDB brut : permet au front de recuperer le detail riche via GET /games/igdb/:igdbId. null = jeu custom ou non enrichi"
+                          "description": "Identifiant IGDB brut : permet au front de recuperer le detail riche via GET /games/igdb/:igdbId. null = jeu custom ou non enrichi",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
                         },
                         "isEnriched": {
                           "type": "boolean",
@@ -4057,15 +3777,11 @@
                               "description": "Code unique de la plateforme (ex: ps5)"
                             },
                             "iconUrl": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "description": "URL de l'icone de la plateforme"
+                              "description": "URL de l'icone de la plateforme",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -4144,15 +3860,11 @@
                       "description": "Tags (themes IGDB) du jeu"
                     },
                     "description": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Description du jeu"
+                      "description": "Description du jeu",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "similarGames": {
                       "type": "array",
@@ -4170,21 +3882,25 @@
                             "description": "Titre du jeu similaire"
                           },
                           "coverUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "URL de la jaquette"
+                            "description": "URL de la jaquette",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "igdbId": {
+                            "description": "Identifiant IGDB : permet au front de lier vers /games/catalog/:igdbId",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
                           "id",
                           "title",
-                          "coverUrl"
+                          "coverUrl",
+                          "igdbId"
                         ],
                         "additionalProperties": false,
                         "description": "Jeu similaire (recommandation IGDB)"
@@ -4417,74 +4133,50 @@
                       "description": "Statut courant du jeu"
                     },
                     "playtimeMinutes": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Temps de jeu en minutes"
+                      "description": "Temps de jeu en minutes",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "rating": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Note personnelle (1-10)"
+                      "description": "Note personnelle (1-10)",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "review": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Avis personnel"
+                      "description": "Avis personnel",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "isHidden": {
                       "type": "boolean",
                       "description": "Jeu masque de l'affichage public"
                     },
                     "startedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de debut (YYYY-MM-DD)"
+                      "description": "Date de debut (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "completedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de fin (YYYY-MM-DD)"
+                      "description": "Date de fin (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "addedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date d'ajout a la collection (ISO 8601)"
+                      "description": "Date d'ajout a la collection (ISO 8601)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "game": {
                       "type": "object",
@@ -4504,81 +4196,53 @@
                           "description": "Slug du jeu"
                         },
                         "coverUrl": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "URL de la jaquette"
+                          "description": "URL de la jaquette",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "backgroundUrl": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "URL de l'image de fond"
+                          "description": "URL de l'image de fond",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "releaseDate": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Date de sortie (YYYY-MM-DD)"
+                          "description": "Date de sortie (YYYY-MM-DD)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "developer": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Studio de developpement"
+                          "description": "Studio de developpement",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "publisher": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Editeur"
+                          "description": "Editeur",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "igdbRating": {
-                          "anyOf": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Note IGDB (0-100)"
+                          "description": "Note IGDB (0-100)",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
                         },
                         "igdbId": {
-                          "anyOf": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Identifiant IGDB brut : permet au front de recuperer le detail riche via GET /games/igdb/:igdbId. null = jeu custom ou non enrichi"
+                          "description": "Identifiant IGDB brut : permet au front de recuperer le detail riche via GET /games/igdb/:igdbId. null = jeu custom ou non enrichi",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
                         },
                         "isEnriched": {
                           "type": "boolean",
@@ -4621,15 +4285,11 @@
                               "description": "Code unique de la plateforme (ex: ps5)"
                             },
                             "iconUrl": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "description": "URL de l'icone de la plateforme"
+                              "description": "URL de l'icone de la plateforme",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -5041,74 +4701,50 @@
                       "description": "Statut courant du jeu"
                     },
                     "playtimeMinutes": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Temps de jeu en minutes"
+                      "description": "Temps de jeu en minutes",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "rating": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Note personnelle (1-10)"
+                      "description": "Note personnelle (1-10)",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "review": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Avis personnel"
+                      "description": "Avis personnel",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "isHidden": {
                       "type": "boolean",
                       "description": "Jeu masque de l'affichage public"
                     },
                     "startedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de debut (YYYY-MM-DD)"
+                      "description": "Date de debut (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "completedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de fin (YYYY-MM-DD)"
+                      "description": "Date de fin (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "addedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date d'ajout a la collection (ISO 8601)"
+                      "description": "Date d'ajout a la collection (ISO 8601)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "game": {
                       "type": "object",
@@ -5128,81 +4764,53 @@
                           "description": "Slug du jeu"
                         },
                         "coverUrl": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "URL de la jaquette"
+                          "description": "URL de la jaquette",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "backgroundUrl": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "URL de l'image de fond"
+                          "description": "URL de l'image de fond",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "releaseDate": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Date de sortie (YYYY-MM-DD)"
+                          "description": "Date de sortie (YYYY-MM-DD)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "developer": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Studio de developpement"
+                          "description": "Studio de developpement",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "publisher": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Editeur"
+                          "description": "Editeur",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "igdbRating": {
-                          "anyOf": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Note IGDB (0-100)"
+                          "description": "Note IGDB (0-100)",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
                         },
                         "igdbId": {
-                          "anyOf": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ],
-                          "description": "Identifiant IGDB brut : permet au front de recuperer le detail riche via GET /games/igdb/:igdbId. null = jeu custom ou non enrichi"
+                          "description": "Identifiant IGDB brut : permet au front de recuperer le detail riche via GET /games/igdb/:igdbId. null = jeu custom ou non enrichi",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
                         },
                         "isEnriched": {
                           "type": "boolean",
@@ -5245,15 +4853,11 @@
                               "description": "Code unique de la plateforme (ex: ps5)"
                             },
                             "iconUrl": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "description": "URL de l'icone de la plateforme"
+                              "description": "URL de l'icone de la plateforme",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -5905,48 +5509,32 @@
                                     "description": "Slug du jeu"
                                   },
                                   "coverUrl": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "URL de la jaquette"
+                                    "description": "URL de la jaquette",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
                                   "releaseDate": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "Date de sortie (ISO 8601)"
+                                    "description": "Date de sortie (ISO 8601)",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
                                   "releaseStatus": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "Statut de sortie (ex: released, upcoming)"
+                                    "description": "Statut de sortie (ex: released, upcoming)",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
                                   "igdbRating": {
-                                    "anyOf": [
-                                      {
-                                        "type": "number"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "Note IGDB (0-100)"
+                                    "description": "Note IGDB (0-100)",
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
                                   },
                                   "genres": {
                                     "type": "array",
@@ -6086,48 +5674,32 @@
                                     "description": "Slug du jeu"
                                   },
                                   "coverUrl": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "URL de la jaquette"
+                                    "description": "URL de la jaquette",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
                                   "releaseDate": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "Date de sortie (ISO 8601)"
+                                    "description": "Date de sortie (ISO 8601)",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
                                   "releaseStatus": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "Statut de sortie (ex: released, upcoming)"
+                                    "description": "Statut de sortie (ex: released, upcoming)",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
                                   "igdbRating": {
-                                    "anyOf": [
-                                      {
-                                        "type": "number"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "Note IGDB (0-100)"
+                                    "description": "Note IGDB (0-100)",
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
                                   },
                                   "genres": {
                                     "type": "array",
@@ -6267,48 +5839,32 @@
                                     "description": "Slug du jeu"
                                   },
                                   "coverUrl": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "URL de la jaquette"
+                                    "description": "URL de la jaquette",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
                                   "releaseDate": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "Date de sortie (ISO 8601)"
+                                    "description": "Date de sortie (ISO 8601)",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
                                   "releaseStatus": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "Statut de sortie (ex: released, upcoming)"
+                                    "description": "Statut de sortie (ex: released, upcoming)",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
                                   "igdbRating": {
-                                    "anyOf": [
-                                      {
-                                        "type": "number"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "Note IGDB (0-100)"
+                                    "description": "Note IGDB (0-100)",
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
                                   },
                                   "genres": {
                                     "type": "array",
@@ -6460,48 +6016,32 @@
                                     "description": "Slug du jeu"
                                   },
                                   "coverUrl": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "URL de la jaquette"
+                                    "description": "URL de la jaquette",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
                                   "releaseDate": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "Date de sortie (ISO 8601)"
+                                    "description": "Date de sortie (ISO 8601)",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
                                   "releaseStatus": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "Statut de sortie (ex: released, upcoming)"
+                                    "description": "Statut de sortie (ex: released, upcoming)",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
                                   },
                                   "igdbRating": {
-                                    "anyOf": [
-                                      {
-                                        "type": "number"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
-                                    ],
-                                    "description": "Note IGDB (0-100)"
+                                    "description": "Note IGDB (0-100)",
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
                                   },
                                   "genres": {
                                     "type": "array",
@@ -6881,48 +6421,32 @@
                                 "description": "Slug du jeu"
                               },
                               "coverUrl": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "URL de la jaquette"
+                                "description": "URL de la jaquette",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "releaseDate": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Date de sortie (ISO 8601)"
+                                "description": "Date de sortie (ISO 8601)",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "releaseStatus": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Statut de sortie (ex: released, upcoming)"
+                                "description": "Statut de sortie (ex: released, upcoming)",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "igdbRating": {
-                                "anyOf": [
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Note IGDB (0-100)"
+                                "description": "Note IGDB (0-100)",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
                               },
                               "genres": {
                                 "type": "array",
@@ -7062,48 +6586,32 @@
                                 "description": "Slug du jeu"
                               },
                               "coverUrl": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "URL de la jaquette"
+                                "description": "URL de la jaquette",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "releaseDate": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Date de sortie (ISO 8601)"
+                                "description": "Date de sortie (ISO 8601)",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "releaseStatus": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Statut de sortie (ex: released, upcoming)"
+                                "description": "Statut de sortie (ex: released, upcoming)",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "igdbRating": {
-                                "anyOf": [
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Note IGDB (0-100)"
+                                "description": "Note IGDB (0-100)",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
                               },
                               "genres": {
                                 "type": "array",
@@ -7243,48 +6751,32 @@
                                 "description": "Slug du jeu"
                               },
                               "coverUrl": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "URL de la jaquette"
+                                "description": "URL de la jaquette",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "releaseDate": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Date de sortie (ISO 8601)"
+                                "description": "Date de sortie (ISO 8601)",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "releaseStatus": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Statut de sortie (ex: released, upcoming)"
+                                "description": "Statut de sortie (ex: released, upcoming)",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "igdbRating": {
-                                "anyOf": [
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ],
-                                "description": "Note IGDB (0-100)"
+                                "description": "Note IGDB (0-100)",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
                               },
                               "genres": {
                                 "type": "array",
@@ -7704,15 +7196,11 @@
                             "description": "Titre du jeu"
                           },
                           "releaseDate": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Date de sortie (YYYY-MM-DD)"
+                            "description": "Date de sortie (YYYY-MM-DD)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "releaseDatePrecision": {
                             "anyOf": [
@@ -7733,15 +7221,11 @@
                             "description": "Precision de la date annoncee (les dates floues IGDB pointent fin de periode)"
                           },
                           "coverUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "URL de la jaquette"
+                            "description": "URL de la jaquette",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "hypes": {
                             "anyOf": [
@@ -7802,15 +7286,11 @@
                                   "description": "Nom de la plateforme"
                                 },
                                 "abbreviation": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ],
-                                  "description": "Abreviation (ex: PS5)"
+                                  "description": "Abreviation (ex: PS5)",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 }
                               },
                               "required": [
@@ -8018,37 +7498,25 @@
                       "description": "Titre du jeu"
                     },
                     "summary": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Resume court"
+                      "description": "Resume court",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "storyline": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Trame narrative"
+                      "description": "Trame narrative",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "releaseDate": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de sortie (YYYY-MM-DD)"
+                      "description": "Date de sortie (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "releaseDatePrecision": {
                       "anyOf": [
@@ -8077,26 +7545,18 @@
                       "description": "Statut de sortie, calcule par rapport a la date du jour"
                     },
                     "coverUrl": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "URL de la jaquette"
+                      "description": "URL de la jaquette",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "artworkUrl": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "URL de l'illustration"
+                      "description": "URL de l'illustration",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "screenshots": {
                       "type": "array",
@@ -8111,15 +7571,11 @@
                         "type": "object",
                         "properties": {
                           "name": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Titre de la video"
+                            "description": "Titre de la video",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "youtubeId": {
                             "type": "string",
@@ -8136,15 +7592,11 @@
                       "description": "Videos du jeu"
                     },
                     "rating": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Note IGDB (0-100)"
+                      "description": "Note IGDB (0-100)",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "ratingCount": {
                       "anyOf": [
@@ -8173,26 +7625,18 @@
                       "description": "Nombre d'anticipations IGDB"
                     },
                     "developer": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Studio de developpement"
+                      "description": "Studio de developpement",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "publisher": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Editeur"
+                      "description": "Editeur",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "genres": {
                       "type": "array",
@@ -8330,15 +7774,11 @@
                             "description": "Nom de la plateforme"
                           },
                           "abbreviation": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Abreviation (ex: PS5)"
+                            "description": "Abreviation (ex: PS5)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -8392,15 +7832,11 @@
                             "description": "Titre du jeu similaire"
                           },
                           "coverUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "URL de la jaquette"
+                            "description": "URL de la jaquette",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -8648,15 +8084,11 @@
                             "description": "Nom du jeu"
                           },
                           "coverUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "URL de la jaquette"
+                            "description": "URL de la jaquette",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "releaseYear": {
                             "anyOf": [
@@ -9076,15 +8508,11 @@
                       "description": "Titre du jeu"
                     },
                     "releaseDate": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Date de sortie (YYYY-MM-DD)"
+                      "description": "Date de sortie (YYYY-MM-DD)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "releaseDatePrecision": {
                       "anyOf": [
@@ -9105,15 +8533,11 @@
                       "description": "Precision de la date annoncee"
                     },
                     "coverUrl": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "URL de la jaquette"
+                      "description": "URL de la jaquette",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "hypes": {
                       "anyOf": [
@@ -9168,13 +8592,9 @@
                             "type": "string"
                           },
                           "abbreviation": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           }
                         },
@@ -9489,15 +8909,11 @@
                             "description": "Titre du jeu"
                           },
                           "releaseDate": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Date de sortie (YYYY-MM-DD)"
+                            "description": "Date de sortie (YYYY-MM-DD)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "releaseDatePrecision": {
                             "anyOf": [
@@ -9518,15 +8934,11 @@
                             "description": "Precision de la date annoncee"
                           },
                           "coverUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "URL de la jaquette"
+                            "description": "URL de la jaquette",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "hypes": {
                             "anyOf": [
@@ -9581,13 +8993,9 @@
                                   "type": "string"
                                 },
                                 "abbreviation": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
+                                  "type": [
+                                    "string",
+                                    "null"
                                   ]
                                 }
                               },
@@ -9724,26 +9132,18 @@
                             "description": "Slug unique du jeu"
                           },
                           "coverUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "URL de la jaquette"
+                            "description": "URL de la jaquette",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "releaseDate": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Date de sortie (YYYY-MM-DD)"
+                            "description": "Date de sortie (YYYY-MM-DD)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "isEnriched": {
                             "type": "boolean",
@@ -9924,15 +9324,11 @@
                             "description": "Code unique de la plateforme (ex: ps5)"
                           },
                           "iconUrl": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "URL de l'icone de la plateforme"
+                            "description": "URL de l'icone de la plateforme",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [

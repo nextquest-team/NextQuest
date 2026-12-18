@@ -2,17 +2,25 @@ packages:
   - "apps/*"
   - "packages/*"
 
-onlyBuiltDependencies:
-  - argon2
-  - esbuild
-  - "@parcel/watcher"
+# Depuis pnpm 11, allowBuilds remplace onlyBuiltDependencies (true = script
+# d'install autorise) et strictDepBuilds fait echouer l'install sur un
+# script non decide.
+allowBuilds:
+  argon2: true
+  esbuild: true
+  "@parcel/watcher": true
+
+# Reglages pnpm sortis de .npmrc (pnpm 11+ n'y lit plus que auth et registry).
+engineStrict: true
+autoInstallPeers: true
+shamefullyHoist: false
 
 # Forcer les versions patch sur les transitives flaggees par Dependabot. A
 # revoir periodiquement quand les parents (expo, nuxt, drizzle-kit) sont
-# updates. vite est fige en exact 8.1.6 (pas en floor >=) : la regression
-# handleUpgrade venait d'un conflit Nuxt 3 / Vite 8.1, contournee dans
-# apps/web/nuxt.config.ts. On garde l'exact pour ne pas monter de mineure
-# sans repasser le test HMR (nuxt dev + vrai navigateur).
+# updates. vite est fige en exact 8.3.8 (pas en floor >=) : Nuxt 4.6 exige
+# vite ^8.3.5. Le contournement Nuxt 3 / Vite 8.1 (handleUpgrade) a ete retire
+# avec la migration Nuxt 4 (#161). On garde l'exact pour ne pas monter de
+# mineure sans repasser le test HMR (nuxt dev + vrai navigateur).
 overrides:
   fast-jwt: ">=6.3.4 <7"
   fast-uri: ">=4.2.3 <5"
@@ -20,20 +28,22 @@ overrides:
   defu: ">=6.1.5"
   fastify: ">=5.12.1 <6"
   lodash: ">=4.18.0"
-  tar: ">=7.5.21 <8"
+  # tar 8 corrige 22 avis. Son seul parent est @mapbox/node-pre-gyp 2.0.3 (declare
+  # ^7.4.0, derniere version publiee). Il n'appelle que tar.extract/tar.create dans
+  # install/package/testpackage ; tar 8 reste utilisable en require() (build CJS dans
+  # ses exports) et exige Node >=22, ce que le depot impose deja (engines).
+  tar: ">=8.0.0 <9"
   undici: ">=6.29.1 <7"
   # Borne <5 : tous les parents declarent js-yaml 4.x, un floor sans plafond
   # forcerait la majeure 5 que personne ne supporte (meme piege que vite 8).
   js-yaml: ">=4.3.2 <5"
   shell-quote: ">=1.11.0 <2"
-  vite: "8.1.6"
+  vite: "8.3.8"
   "@fastify/static": ">=10.1.2 <11"
   esbuild: ">=0.25.0"
   postcss: ">=8.5.23 <9"
-  unhead: ">=2.1.13 <3"
-  "@unhead/vue": ">=2.1.13 <3"
   uuid: ">=14.0.0"
-  ws: ">=8.20.1"
+  ws: ">=8.23.0 <9"
   brace-expansion: ">=5.0.12 <6"
   # 3.3.18 et non 3.3.16 : un second avis (GHSA-2v37-7h3g-55p8) couvre
   # tout ce qui est sous 3.3.18, que Dependabot ne remonte pas encore.
@@ -65,11 +75,11 @@ overrides:
   serialize-javascript: ">=7.1.3 <8"
   happy-dom: ">=21.0.4 <22"
   zod: ">=4.6.6 <5"
-  vue-i18n: ">=11.4.14 <12"
-  "@intlify/core": ">=11.4.14 <12"
-  "@intlify/core-base": ">=11.4.14 <12"
-  "@intlify/shared": ">=11.4.14 <12"
-  "@intlify/message-compiler": ">=11.4.14 <12"
+  vue-i18n: ">=11.4.22 <12"
+  "@intlify/core": ">=11.4.22 <12"
+  "@intlify/core-base": ">=11.4.22 <12"
+  "@intlify/shared": ">=11.4.22 <12"
+  "@intlify/message-compiler": ">=11.4.22 <12"
   # Famille vue alignee : @vue/server-renderer <3.5.42 est vulnerable, et les
   # paquets @vue/* doivent rester sur la meme version que vue.
   vue: ">=3.5.42 <4"
@@ -88,4 +98,13 @@ overrides:
   # Tire par @expo/cli (mobile, outillage de dev) : 12 avis dont 6 high
   # corriges en 1.4.1, puis 4 autres (3 medium, 1 low) corriges en 1.4.3,
   # meme majeure.
-  node-forge: ">=1.4.3 <2"
+  node-forge: ">=1.4.4 <2"
+  # DoS minimatch (GHSA-g3hv-75wg-m249) : vulnerable de 7.0.0 a <11.0.1. Selecteur de
+  # plage pour ne pas toucher les lignees 3.x et 5.x (non touchees), plafond <12.
+  "minimatch@>=7.0.0 <11.0.10": ">=11.0.10 <12"
+  # Deux lignees touchees, chacune corrigee dans sa majeure : execa 1.0.0 (via
+  # @expo/cli) declare ^6, le reste du graphe ^7. Le plafond evite la 8.
+  "cross-spawn@>=6.0.0 <7": ">=6.0.10 <7"
+  "cross-spawn@>=7.0.0 <7.1.1": ">=7.1.1 <8"
+  # terser est tire par vite (^5.16) et metro : meme majeure.
+  terser: ">=5.51.3 <6"

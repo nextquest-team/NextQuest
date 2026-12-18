@@ -81,7 +81,7 @@
 
 **Review PR #31 (dashboard Lorelei) en stack Docker remote** -- Pour reproduire fidelement l'env de Lorelei et avoir un setup proche de la prod, deploiement de la stack complete (`api` + `web` en plus de `pg` + `redis`) sur le PC distant via Docker compose. Test end-to-end depuis le Mac : register email/password, OAuth Google, OAuth Microsoft, redirect dashboard, middleware auth privee. BDD verifiee post-test : `users`, `auth_providers` et `sessions` correctement remplis, `password_hash` null pour OAuth, refresh tokens en SHA-256 (64 chars), expires_at +30j.
 
-**Setup HTTPS Tailscale serve** -- Active HTTPS Certs sur le tailnet (Let's Encrypt auto via `tailscale cert`). Configure `tailscale serve` pour proxy `localhost:3001` -> `https://desktop-8q9ttcc.tail52abfa.ts.net` (port 443) et `localhost:3000` -> port 8443. Necessaire car Microsoft OAuth refuse le HTTP hors localhost. Cert valide partout dans le browser, equivalent a ce qu'on aura en prod. Setup propre defendable au jury.
+**Setup HTTPS Tailscale serve** -- Active HTTPS Certs sur le tailnet (Let's Encrypt auto via `tailscale cert`). Configure `tailscale serve` pour proxy `localhost:3001` -> l'adresse HTTPS du PC sur le tailnet (port 443) et `localhost:3000` -> port 8443. Necessaire car Microsoft OAuth refuse le HTTP hors localhost. Cert valide partout dans le browser, equivalent a ce qu'on aura en prod. Setup propre defendable au jury.
 
 **Rebase PR #31 sur develop** -- La branche `dashboard` de Lorelei avait 10 commits fantomes (squash-merge GitHub) qui creaient 16+ conflits sur `package.json`, `pnpm-lock.yaml`, fichiers auth. Force-push apres cherry-pick de ses 8 vrais commits sur develop tip, regeneration du lockfile, 52/52 tests vert. PR mergeable.
 
@@ -292,6 +292,12 @@
 
 ## 17 novembre 2026
 
+**Backlog de user stories (`docs/user-stories.md`)** -- 56 stories en 11 épics, alignées sur le cahier des charges v1.1 et ses trois personas (Maxime, Émilie, Lucas). Chaque story a son rôle, son besoin, son bénéfice, des critères d'acceptation vérifiables, une priorité MoSCoW et un état. Priorité et état sont deux axes séparés : 17 faites, 7 en cours, 32 à faire, « fait » voulant dire faisable de bout en bout sur le web.
+
+**Suivi sur Trello** -- Une carte par story (critères en liste à cocher) et une carte par livraison passée, rangées en Backlog produit, Backlog JB, Backlog Loreleï, En cours, En revue, Fait. Les anciennes cartes sont archivées, pas supprimées.
+
+**Diaporama des user stories (`presentation/user-stories/`)** -- Support de la présentation du 20/11 : le parcours d'une joueuse en cinq stories (inscription, import Steam, statut, suivi des sorties, recommandations) avec les écrans réels, la carte des épics et le backlog complet en annexe. Même design system que le web, scène 1920x1080 mise à l'échelle, export PDF possible.
+
 **Migration Nuxt 3 vers Nuxt 4 (#161)** -- `nuxt` passe en `^4.6.4` et `vue-router` en `^5.4.0` ; Nuxt 4.6 exige `vite ^8.3.5`, l'override est donc figé en exact 8.3.8. Je retire les deux contournements Nuxt 3 de `nuxt.config.ts` (`workspaceDir` et le hook `vite:extendConfig`) : le HMR vérifié dans un vrai navigateur ne produit plus l'erreur `handleUpgrade`. Les 8 alertes Dependabot visant `nuxt` < 4 disparaissent.
 
 **Ce que Nuxt 4 a cassé côté code** -- `noUncheckedIndexedAccess` est actif dans son tsconfig (des `!` dans 13 fichiers de tests, un `?.` dans `useFocusTrap`), et `$fetch` est désormais un auto-import de `#build/fetch` : `vi.stubGlobal('$fetch')` ne l'atteint plus, `useAuth.test.ts` passe par `mockNuxtImport('$fetch')`. Les tests de stores ont besoin de l'environnement `nuxt`. Reste un avertissement `useLayout` (Vuetify entre en collision avec l'auto-import natif), sans effet.
@@ -311,6 +317,16 @@
 ---
 
 ## 18 decembre 2026
+
+**Timeline : filtres côté API (TIM-02, TIM-03, TIM-05)** -- `GET /games/upcoming` accepte `genre`, `platform`, `company` (ids IGDB, répétables, « au moins un ») et une période `from` / `to`. Les filtres partent dans la requête IGDB, pas en mémoire : la pagination reste juste. Chaque jeu porte ses studios et éditeurs (`companies`), d'où une clé de cache `v3`.
+
+**Jeux courts (REC-04)** -- `maxPlaytime` (minutes) sur `GET /recommendations` et sur le refresh. Seuls les jeux à durée connue et inférieure ou égale sont gardés : une durée inconnue n'est jamais présentée comme courte. En mode groupé, un bucket vide de jeux courts n'est pas rechargé pour autant.
+
+**Accepter une quête ajoute le jeu (#108)** -- Le feedback `added` met le jeu dans la collection en « à faire », ou réactive le jeu ignoré, dans la même transaction. Un verrou consultatif par joueur et par jeu empêche le doublon que la contrainte unique laisse passer (lignes sans plateforme).
+
+**Filtre multi-statut (STA-02)** -- `status` est répétable sur `GET /collection` (union des statuts). Côté web, cocher deux statuts ne filtrait plus rien : corrigé dans `useGameList`.
+
+**Règles du CDC appliquées** -- Le temps de jeu d'un jeu importé est en lecture seule (409 sur `PATCH`). `@fastify/helmet` est enfin enregistré (en-têtes de sécurité). Nouvelle route `GET /users/:userId` : la visibilité du profil (PRO-01) s'applique, avec un 404 identique pour un compte inexistant, supprimé ou non visible, pour ne rien révéler.
 
 **Plateformes externes : etude de faisabilite** -- PSN n'a pas d'API officielle : import via la librairie communautaire `psn-api` (jeton colle par le joueur, consentement explicite, seul le refresh token est garde, chiffre). Xbox : connexion Microsoft officielle, a confirmer par un essai. Epic et Nintendo : aucune API ouverte, seulement de la retro-ingenierie, donc ajout manuel par la recherche IGDB.
 

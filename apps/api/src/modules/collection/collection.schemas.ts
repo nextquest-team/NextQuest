@@ -45,8 +45,16 @@ const platformIdParam = z
   .optional()
   .transform((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]));
 
+// status suit la meme regle que platformId (STA-02) : cocher plusieurs statuts
+// cote front repete le param (?status=backlog&status=playing), et la liste
+// renvoie les jeux qui ont l'un d'eux (union).
+const statusParam = z
+  .union([z.enum(GAME_STATUSES), z.array(z.enum(GAME_STATUSES))])
+  .optional()
+  .transform((v) => (v === undefined ? undefined : Array.isArray(v) ? v : [v]));
+
 export const listCollectionQuerySchema = z.object({
-  status: z.enum(GAME_STATUSES).optional(),
+  status: statusParam,
   search: z.string().trim().min(1).max(100).optional(),
   platformId: platformIdParam,
   sortBy: z.enum(["recent", "platform", "genre"]).default("recent"),

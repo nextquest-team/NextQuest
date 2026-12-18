@@ -5,8 +5,13 @@ import { RECO_BUCKETS, recommendationDTOSchema } from "./recommendations.dto.js"
 // (le tableau vit dans dto.ts, voir le commentaire la-bas).
 export { RECO_BUCKETS };
 
+// REC-04 (jeux courts) : temps dont le joueur dispose, en minutes. Plafond a
+// 100 heures, au-dela le filtre ne veut plus rien dire.
+const maxPlaytimeParam = z.coerce.number().int().min(1).max(6000).optional();
+
 export const listRecoQuerySchema = z.object({
   bucket: z.enum(RECO_BUCKETS).optional(),
+  maxPlaytime: maxPlaytimeParam,
   limit: z.coerce.number().int().min(1).max(50).default(10),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -32,8 +37,11 @@ export type RefreshBody = z.infer<typeof refreshBodySchema>;
 
 // Refresh renvoie un set groupe (comme GET /recommendations sans bucket) : seul
 // limit est pertinent (nb de recos par bucket), pas de pagination par offset.
+// maxPlaytime y est repris pour que passer des jeux en mode "jeux courts" ne
+// fasse pas revenir des jeux longs.
 export const refreshQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(10),
+  maxPlaytime: maxPlaytimeParam,
 });
 
 // --- Schemas de reponse ---

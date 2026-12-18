@@ -16,7 +16,9 @@ import {
 import { createSession } from "../auth.service.js";
 import type { OAuthProvider } from "./providers/types.js";
 import { oauthAuthorizationUrlSchema, oauthBadRequestSchema } from "./oauth.schemas.js";
-import { RESTORE_TOKEN_PURPOSE } from "../auth.schemas.js";
+import { db, users } from "@nextquest/db";
+import { eq } from "drizzle-orm";
+import { signRestoreToken } from "../../users/account-deletion.service.js";
 import { errorResponses, noContentSchema } from "../../../lib/openapi.js";
 import { signAccessToken } from "../../../lib/access-token.js";
 import { requireAuth } from "../../../lib/guards.js";
@@ -46,6 +48,15 @@ const providers: Record<string, OAuthProvider> = {
   microsoft: microsoftProvider,
 };
 
+// Toutes les sorties du callback (succes comme erreur) atterrissent sur la meme
+// page du web, qui relaie le resultat a la fenetre ouvrante. Jamais la racine :
+// la page callback est la seule a savoir transmettre error et restore_token.
+function callbackRedirect(params: Record<string, string>): string {
+  const url = new URL(`${webAppUrl()}/auth/callback`);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  return url.toString();
+}
+
 const providerParamSchema = z.object({
   provider: z.enum(["google", "microsoft"]),
 });
@@ -57,7 +68,9 @@ export async function oauthRoutes(app: FastifyInstance) {
   r.get("/oauth/:provider", {
     // Anti-spam : un user legitime initie un flow OAuth rarement.
     // 30/min couvre les retries reseau et tabs multiples.
-    preHandler: app.rateLimit({ max: 30, timeWindow: "1 minute" }),
+    // config.rateLimit et non preHandler: app.rateLimit() : avec le plugin
+    // enregistre en global, la forme preHandler est ignoree.
+    config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
     schema: {
       tags: ["OAuth"],
       operationId: "startOAuth",
@@ -91,13 +104,13 @@ export async function oauthRoutes(app: FastifyInstance) {
   r.get("/oauth/:provider/callback", {
     // Le callback fait des appels HTTP couteux (echange code, profil),
     // donc plus restrictif que l'initiation. 20/min suffit largement.
-    preHandler: app.rateLimit({ max: 20, timeWindow: "1 minute" }),
+    config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
     schema: {
       tags: ["OAuth"],
       operationId: "oauthCallback",
       summary: "Callback OAuth (appele par le provider)",
       description:
-        "Verifie le state CSRF, echange le code contre les tokens du provider, recupere le profil, cree ou retrouve le user, cree une session NextQuest et redirige vers le front avec l'access token (302). En cas d'erreur, redirige (302) vers le front avec ?error=oauth_denied|missing_params|invalid_state|account_pending_deletion|oauth_failed. Le cas account_pending_deletion fournit aussi &restore_token=<jwt> (15 min) pour le flux de restauration. Pas de schema de reponse : cette route ne renvoie jamais de JSON.",
+        "Verifie le state CSRF, echange le code contre les tokens du provider, recupere le profil, cree ou retrouve le user, cree une session NextQuest et redirige vers le front avec l'access token (302). En cas d'erreur, redirige (302) vers la page /auth/callback du front avec ?error=<code>, code parmi oauth_denied (le provider a refuse), missing_params, invalid_state, account_exists (un compte existe deja avec cet email et rien ne prouve que le profil en est le proprietaire : se connecter par mot de passe ou le reinitialiser), account_pending_deletion (compte en grace, fournit aussi &restore_token=<jwt>, 15 min, pour le flux de restauration) ou oauth_failed. Le succes redirige vers la meme page avec ?token=<access token>. Pas de schema de reponse : cette route ne renvoie jamais de JSON.",
       params: providerParamSchema,
     },
   }, async (request, reply) => {
@@ -107,11 +120,11 @@ export async function oauthRoutes(app: FastifyInstance) {
 
     // Le provider a refuse l'acces
     if (query.error) {
-      return reply.redirect(`${webAppUrl()}?error=oauth_denied`);
+      return reply.redirect(callbackRedirect({ error: "oauth_denied" }));
     }
 
     if (!query.code || !query.state) {
-      return reply.redirect(`${webAppUrl()}?error=missing_params`);
+      return reply.redirect(callbackRedirect({ error: "missing_params" }));
     }
 
     // Verification CSRF
@@ -119,7 +132,7 @@ export async function oauthRoutes(app: FastifyInstance) {
     reply.clearCookie(STATE_COOKIE, { path: "/api/auth/oauth" });
 
     if (!savedState || savedState !== query.state) {
-      return reply.redirect(`${webAppUrl()}?error=invalid_state`);
+      return reply.redirect(callbackRedirect({ error: "invalid_state" }));
     }
 
     try {
@@ -141,13 +154,22 @@ export async function oauthRoutes(app: FastifyInstance) {
       // Compte en grace de suppression (lie a ce provider ou au meme email) :
       // pas de session, on redirige vers la restauration avec un token dedie.
       if ("pendingDeletion" in result) {
-        const restoreToken = app.jwt.sign(
-          { sub: result.pendingDeletion.userId, purpose: RESTORE_TOKEN_PURPOSE },
-          { expiresIn: "15m" },
+        const restoreToken = signRestoreToken(
+          app,
+          result.pendingDeletion.userId,
+          result.pendingDeletion.deletedAt,
         );
         return reply.redirect(
-          `${webAppUrl()}?error=account_pending_deletion&restore_token=${restoreToken}`,
+          callbackRedirect({
+            error: "account_pending_deletion",
+            restore_token: restoreToken,
+          }),
         );
+      }
+
+      // Email deja pris et non prouvable : aucune session, aucun lien.
+      if ("accountExists" in result) {
+        return reply.redirect(callbackRedirect({ error: "account_exists" }));
       }
 
       // Creer session NextQuest
@@ -163,12 +185,10 @@ export async function oauthRoutes(app: FastifyInstance) {
       reply.setCookie(REFRESH_COOKIE, refreshToken, REFRESH_COOKIE_OPTIONS);
 
       // Redirige vers le front avec le token
-      return reply.redirect(
-        `${webAppUrl()}/auth/callback?token=${jwtToken}`,
-      );
+      return reply.redirect(callbackRedirect({ token: jwtToken }));
     } catch (err) {
       app.log.error(err, "OAuth callback failed");
-      return reply.redirect(`${webAppUrl()}?error=oauth_failed`);
+      return reply.redirect(callbackRedirect({ error: "oauth_failed" }));
     }
   });
 
@@ -176,29 +196,40 @@ export async function oauthRoutes(app: FastifyInstance) {
   r.post(
     "/oauth/:provider/link",
     {
-      // Rate limit AVANT jwtVerify : on bloque les abus avant de payer
-      // le cout crypto de la verification du token. 10/min par IP.
-      onRequest: [
-        app.rateLimit({ max: 10, timeWindow: "1 minute" }),
-        requireAuth,
-      ],
+      // 10/min par IP. Le rate limit global s'execute avant requireAuth
+      // (hook onRequest du plugin), donc avant le cout de verification du token.
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      onRequest: [requireAuth],
       schema: {
         tags: ["OAuth"],
         operationId: "linkOAuthProvider",
         summary: "Lier un provider OAuth au compte courant",
         description:
-          "Demarre un flow OAuth pour ajouter un provider supplementaire au compte connecte (ex: deja inscrit en email/password, on ajoute Google).",
+          "Demarre un flow OAuth pour ajouter un provider supplementaire au compte connecte (ex: deja inscrit en email/password, on ajoute Google). 403 accountPendingDeletion si le compte est en cours de suppression.",
         security: [{ bearerAuth: [] }],
         params: providerParamSchema,
         response: {
           200: oauthAuthorizationUrlSchema,
           400: oauthBadRequestSchema,
-          ...errorResponses(401),
+          ...errorResponses(401, 403),
         },
       },
     },
     async (request, reply) => {
       const { provider } = request.params;
+      const userId = (request.user as any).sub;
+
+      // #118 : un jeton d'acces emis juste avant la suppression ne doit pas
+      // permettre d'ajouter un provider a un compte en grace. Le filtre porte sur
+      // deleted_at seul (grace en cours ou expiree, purge pas encore passee).
+      const [account] = await db
+        .select({ deletedAt: users.deletedAt })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (account?.deletedAt) {
+        return reply.code(403).send({ error: "accountPendingDeletion" });
+      }
 
       const config = getProviderConfig(provider);
       if (!config || !config.clientId) {
@@ -208,7 +239,7 @@ export async function oauthRoutes(app: FastifyInstance) {
       const state = JSON.stringify({
         nonce: randomUUID(),
         action: "link",
-        userId: (request.user as any).sub,
+        userId,
       });
 
       reply.setCookie(STATE_COOKIE, state, STATE_COOKIE_OPTIONS);

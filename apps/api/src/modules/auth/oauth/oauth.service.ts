@@ -27,7 +27,18 @@ interface OAuthPendingDeletionResult {
   pendingDeletion: { userId: string; deletedAt: Date };
 }
 
-export type OAuthFindOrCreateResult = OAuthResult | OAuthPendingDeletionResult;
+// Un compte existe deja avec cet email mais on ne peut pas prouver que le
+// profil OAuth en est le proprietaire (email non verifie d'un cote ou de
+// l'autre) : ni liaison, ni restauration, ni session. Le web invite a se
+// connecter par mot de passe ou a le reinitialiser.
+interface OAuthAccountExistsResult {
+  accountExists: true;
+}
+
+export type OAuthFindOrCreateResult =
+  | OAuthResult
+  | OAuthPendingDeletionResult
+  | OAuthAccountExistsResult;
 
 // Generates a unique username from email or displayName
 function generateUsername(email: string, displayName: string | null): string {
@@ -52,6 +63,9 @@ const USER_SELECT = {
   locale: users.locale,
   role: users.role,
 };
+
+// Meme selection + l'etat de verification, pour decider d'une liaison par email.
+const USER_SELECT_WITH_VERIFIED = { ...USER_SELECT, emailVerified: users.emailVerified };
 
 export async function findOrCreateUserFromOAuth(
   profile: OAuthUserProfile & { provider: string },
@@ -94,12 +108,26 @@ export async function findOrCreateUserFromOAuth(
 
   // 2. Does an active (non soft-deleted) account already exist with this email?
   const [existingUser] = await db
-    .select(USER_SELECT)
+    .select(USER_SELECT_WITH_VERIFIED)
     .from(users)
     .where(and(eq(users.email, profile.email), isNull(users.deletedAt)))
     .limit(1);
 
   if (existingUser) {
+    // Liaison automatique seulement si l'email est prouve des DEUX cotes :
+    // sinon un tiers qui inscrit l'email d'autrui (ou un fournisseur qui
+    // affirme un email non prouve) prendrait le compte au premier login OAuth.
+    if (!(profile.emailVerified && existingUser.emailVerified)) {
+      return { accountExists: true };
+    }
+    const user = {
+      id: existingUser.id,
+      email: existingUser.email,
+      username: existingUser.username,
+      displayName: existingUser.displayName,
+      locale: existingUser.locale,
+      role: existingUser.role,
+    };
     await db.insert(authProviders).values({
       userId: existingUser.id,
       provider: profile.provider,
@@ -107,7 +135,7 @@ export async function findOrCreateUserFromOAuth(
       email: profile.email,
       avatarUrl: profile.avatarUrl,
     });
-    return { user: existingUser, isNewUser: false };
+    return { user, isNewUser: false };
   }
 
   // 2bis. Pas de compte actif, mais l'email peut appartenir a un compte en
@@ -117,6 +145,16 @@ export async function findOrCreateUserFromOAuth(
   // soft-deleted -- on le detecte avant pour rediriger vers la restauration.
   const pendingByEmail = await findPendingDeletionByEmail(profile.email);
   if (pendingByEmail) {
+    // Meme regle que la liaison : le jeton de restauration redonne la main sur
+    // le compte, il n'est donc remis qu'a quelqu'un qui prouve l'email.
+    const [pendingRow] = await db
+      .select({ emailVerified: users.emailVerified })
+      .from(users)
+      .where(eq(users.id, pendingByEmail.id))
+      .limit(1);
+    if (!(profile.emailVerified && pendingRow?.emailVerified)) {
+      return { accountExists: true };
+    }
     return {
       pendingDeletion: { userId: pendingByEmail.id, deletedAt: pendingByEmail.deletedAt! },
     };
@@ -133,8 +171,10 @@ export async function findOrCreateUserFromOAuth(
       passwordHash: null,
       displayName: profile.displayName,
       avatarUrl: profile.avatarUrl,
-      emailVerified: true,
-      emailVerifiedAt: new Date(),
+      // Verifie seulement si le fournisseur le garantit ; sinon le compte
+      // valide son adresse par le lien envoye par email.
+      emailVerified: profile.emailVerified,
+      emailVerifiedAt: profile.emailVerified ? new Date() : null,
     })
     .returning(USER_SELECT);
 

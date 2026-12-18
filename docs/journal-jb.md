@@ -313,4 +313,21 @@
 **Audit quotidien automatique** -- Nouveau workflow : `pnpm audit --fix=update` corrige dans les plages declarees et ouvre une PR qui ne touche que le lockfile (fusion seule si pas de majeure, pas de nouveau paquet, versions de plus de 3 jours). Le reste va dans une issue suivie. Fusion sans humain si on branche une GitHub App, procedure dans `docs/setup-github.md`.
 
 **SDK Expo 58 et fin des alertes tar** -- L'app mobile passe du SDK 52 au 58 (react-native 0.88.2, React 19.3) : react-native 0.86 tournait hors SDK depuis une montée isolée de Dependabot, et `main` pointait vers `expo-router`, absent. `tar` passe en 8.x pour son seul parent `@mapbox/node-pre-gyp` (n'utilise que `extract`/`create`, build CJS conservé), prouvé par le build Nitro. `@vue/test-utils` 2.6 sort glob de la plage vulnérable. Restent 2 avis modérés sur glob, sans correctif hors majeure, suivis dans l'issue de l'audit quotidien.
-||||||| 1bf391e
+
+---
+
+## 18 decembre 2026
+
+**Epic Compte, stories indispensables (CPT-02, CPT-05, CPT-07)** -- Validation d'email par lien, mot de passe oublie et suppression de compte fiabilisee. Les jetons sont aleatoires, stockes hashes (SHA-256), a usage unique, a duree limitee, et un seul jeton actif par type et par adresse. La demande de reinitialisation repond pareil pour une adresse connue ou inconnue (anti-enumeration), et un reset revoque toutes les sessions.
+
+**Service d'email generique** -- Module `lib/mail` (transport Nodemailer, gabarits FR/EN, Mailpit en dev) sans rien de specifique a l'auth : les futures notifications le reutiliseront. Aucune donnee saisie par l'utilisateur dans les gabarits de compte, liens construits depuis `WEB_APP_URL` et jamais depuis l'en-tete Host.
+
+**Suppression de compte (CPT-07)** -- Reprise de la branche #119 apres audit. Confirmation par mot de passe (ou par pseudo pour un compte sans mot de passe), grace de 30 jours, purge en une transaction par compte sous verrou Redis a jeton, restore token lie a la date exacte de la suppression (un jeton ancien ne peut plus annuler une suppression ulterieure).
+
+**Jetons d'acces et revocation** -- Les JWT d'acces passent en liste blanche (`typ: "access"`) : restore token et state Steam ne passent plus `requireAuth`. Une cle Redis par utilisateur invalide les jetons emis avant une suppression ou un reset. `TRUST_PROXY` pilote `trustProxy` (absent = adresse du socket), pour qu'un `X-Forwarded-For` forge ne change pas la cle de limitation.
+
+**Limites de debit inactives, corrigees** -- `preHandler: app.rateLimit()` est ignore quand le plugin est enregistre en global (4 requetes sur 4 passaient avec max 2). Login et OAuth passent en `config: { rateLimit }`, avec un test qui prouve le 429. Steam, follow et igdb ont la meme faille, hors de ce chantier.
+
+**OAuth** -- Microsoft n'est jamais considere verifie (faille nOAuth : `mail` et `userPrincipalName` ne prouvent rien en multi-tenant), Google l'est si `verified_email` vaut `true`. Un profil n'est lie par email a un compte local, ou ne recoit un restore token, que si l'email est verifie des deux cotes, sinon `error=account_exists`. La migration 0015 repasse en non verifies les comptes Microsoft existants. Toutes les erreurs du callback redirigent vers `/auth/callback`, et lier un provider a un compte en grace est refuse en 403 (#118).
+
+**Limites assumees** -- Le mot-cle (pseudo) n'est pas une re-authentification : la securite d'une suppression sans mot de passe vient de l'email de demande et de la grace de 30 jours. Si Redis est en panne, les jetons d'acces deja emis restent acceptes 15 min au plus. Les emails sont compares a la casse pres.

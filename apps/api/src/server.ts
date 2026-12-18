@@ -16,6 +16,7 @@ import { usersRoutes } from "./modules/users/users.routes.js";
 import { avatarRoutes } from "./modules/users/avatar.routes.js";
 import { publicProfileRoutes } from "./modules/users/public-profile.routes.js";
 import { isStorageConfigured, ensureBucket } from "./lib/storage.js";
+import { platformServicesRoutes } from "./modules/platforms/core/platforms.routes.js";
 import { steamRoutes } from "./modules/platforms/steam/steam.routes.js";
 import { collectionRoutes } from "./modules/collection/collection.routes.js";
 import { recommendationsRoutes } from "./modules/recommendations/recommendations.routes.js";
@@ -24,6 +25,8 @@ import { followRoutes } from "./modules/games/follow/follow.routes.js";
 import { gamesRoutes } from "./modules/games/games.routes.js";
 import { platformsRoutes } from "./modules/referentials/platforms.routes.js";
 import { genresRoutes } from "./modules/referentials/genres.routes.js";
+import { closeIgdbEnrichQueue } from "./lib/jobs/igdb-enrich.queue.js";
+import { startWorkers, type WorkerHandle } from "./lib/jobs/workers.js";
 import { scheduleReleaseRefresh } from "./modules/games/refresh/release-refresh.scheduler.js";
 
 const app = Fastify({
@@ -44,6 +47,14 @@ app.setSerializerCompiler(serializerCompiler);
 
 registerErrorHandler(app);
 
+// Worker dans le processus de l'API (defaut). Avec un worker a part, mettre
+// JOBS_INLINE_WORKER=false, sinon deux workers se partagent la limite IGDB.
+let inlineWorker: WorkerHandle | null = null;
+app.addHook("onClose", async () => {
+  await inlineWorker?.close();
+  await closeIgdbEnrichQueue();
+});
+
 async function start() {
   // L'ordre d'enregistrement compte : CORS, en-tetes de securite et Swagger
   // d'abord (infra), puis JWT et Cookie (securite), puis les routes (fonctionnel)
@@ -60,6 +71,7 @@ async function start() {
   await app.register(avatarRoutes, { prefix: "/api" });
   await app.register(publicProfileRoutes, { prefix: "/api" });
   await app.register(steamRoutes, { prefix: "/api" });
+  await app.register(platformServicesRoutes, { prefix: "/api" });
   await app.register(collectionRoutes, { prefix: "/api" });
   await app.register(recommendationsRoutes, { prefix: "/api" });
   await app.register(igdbRoutes, { prefix: "/api" });
@@ -83,6 +95,13 @@ async function start() {
   await app.listen({ port, host: "0.0.0.0" });
   console.log(`API running on http://localhost:${port}`);
   console.log(`Docs on http://localhost:${port}/docs`);
+
+  // Par defaut le worker tourne dans l'API : sans lui, aucun job ne serait
+  // consomme. Un deploiement qui lance `start:worker` a part met la variable a false.
+  if (process.env.JOBS_INLINE_WORKER !== "false") {
+    inlineWorker = startWorkers(app.log);
+    app.log.info("worker de jobs demarre dans le processus de l'API");
+  }
 
   scheduleReleaseRefresh(app.log);
 }

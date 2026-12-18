@@ -6,16 +6,13 @@ import { registerRateLimit } from "../../../../plugins/rate-limit.js";
 import { registerErrorHandler } from "../../../../lib/error-handler.js";
 import { registerSwagger } from "../../../../plugins/swagger.js";
 import { igdbRoutes } from "../igdb.routes.js";
-import * as service from "../igdb.service.js";
+import { enqueueIgdbEnrich } from "../../../../lib/jobs/igdb-enrich.queue.js";
 import * as discovery from "../igdb.discovery.service.js";
 
-vi.spyOn(service, "enrichGames").mockResolvedValue({
-  scanned: 1,
-  mapped: 1,
-  enriched: 1,
-  notFound: 0,
-  failed: 0,
-});
+// Frontiere : la file de jobs (Redis/BullMQ).
+vi.mock("../../../../lib/jobs/igdb-enrich.queue.js", () => ({
+  enqueueIgdbEnrich: vi.fn().mockResolvedValue(undefined),
+}));
 
 const upcomingSample = [
   {
@@ -88,7 +85,7 @@ describe("POST /api/users/me/library/enrich", () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it("appelle enrichGames scopé au user et renvoie le résumé", async () => {
+  it("met en file l'enrichissement scopé au user et répond 202", async () => {
     const app = await buildApp();
     const token = app.jwt.sign({ sub: "user-123", role: "user" });
     const res = await app.inject({
@@ -96,9 +93,21 @@ describe("POST /api/users/me/library/enrich", () => {
       url: "/api/users/me/library/enrich",
       headers: { authorization: `Bearer ${token}` },
     });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ enriched: 1 });
-    expect(service.enrichGames).toHaveBeenCalledWith({ userId: "user-123" });
+    expect(res.statusCode).toBe(202);
+    expect(res.json()).toEqual({ queued: true });
+    expect(enqueueIgdbEnrich).toHaveBeenCalledWith("user-123", { thenRecommend: false });
+  });
+
+  it("503 si la file de jobs est indisponible", async () => {
+    vi.mocked(enqueueIgdbEnrich).mockRejectedValueOnce(new Error("Redis down"));
+    const app = await buildApp();
+    const token = app.jwt.sign({ sub: "user-123", role: "user" });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/users/me/library/enrich",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.statusCode).toBe(503);
   });
 });
 
@@ -112,10 +121,10 @@ describe("POST /api/admin/games/enrich", () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.statusCode).toBe(403);
-    expect(service.enrichGames).not.toHaveBeenCalled();
+    expect(enqueueIgdbEnrich).not.toHaveBeenCalled();
   });
 
-  it("appelle enrichGames global pour un admin", async () => {
+  it("met en file l'enrichissement du catalogue entier pour un admin", async () => {
     const app = await buildApp();
     const token = app.jwt.sign({ sub: "admin-1", role: "admin" });
     const res = await app.inject({
@@ -123,8 +132,8 @@ describe("POST /api/admin/games/enrich", () => {
       url: "/api/admin/games/enrich",
       headers: { authorization: `Bearer ${token}` },
     });
-    expect(res.statusCode).toBe(200);
-    expect(service.enrichGames).toHaveBeenCalledWith({});
+    expect(res.statusCode).toBe(202);
+    expect(enqueueIgdbEnrich).toHaveBeenCalledWith(null, { thenRecommend: false });
   });
 });
 

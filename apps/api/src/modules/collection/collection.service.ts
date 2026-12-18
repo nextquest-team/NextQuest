@@ -27,7 +27,7 @@ import {
   type IgdbGame,
 } from "../games/igdb/igdb.client.js";
 import { getTwitchToken } from "../games/igdb/igdb.auth.js";
-import { enrichGames } from "../games/igdb/igdb.service.js";
+import { enqueueIgdbEnrich } from "../../lib/jobs/igdb-enrich.queue.js";
 import { redis } from "../../lib/redis.js";
 import type {
   GameStatus,
@@ -547,7 +547,7 @@ export type AddIgdbGameResult =
 export interface AddIgdbGameDeps {
   getToken(): Promise<string>;
   fetchGamesByIds: typeof fetchGamesByIds;
-  enrich: typeof enrichGames;
+  enrich: (opts: { userId: string }) => Promise<unknown>;
 }
 
 function defaultAddIgdbGameDeps(): AddIgdbGameDeps {
@@ -564,7 +564,7 @@ function defaultAddIgdbGameDeps(): AddIgdbGameDeps {
         redisStore,
       ),
     fetchGamesByIds,
-    enrich: enrichGames,
+    enrich: ({ userId }) => enqueueIgdbEnrich(userId, { thenRecommend: false }),
   };
 }
 

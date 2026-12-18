@@ -9,6 +9,9 @@ allowBuilds:
   argon2: true
   esbuild: true
   "@parcel/watcher": true
+  # Tire par bullmq. Ses binaires precompiles arrivent par des dependances
+  # optionnelles et se chargent sans script ; le script ne ferait que recompiler.
+  msgpackr-extract: false
 
 # Reglages pnpm sortis de .npmrc (pnpm 11+ n'y lit plus que auth et registry).
 engineStrict: true

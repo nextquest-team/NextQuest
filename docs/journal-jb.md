@@ -314,6 +314,8 @@
 
 **SDK Expo 58 et fin des alertes tar** -- L'app mobile passe du SDK 52 au 58 (react-native 0.88.2, React 19.3) : react-native 0.86 tournait hors SDK depuis une montée isolée de Dependabot, et `main` pointait vers `expo-router`, absent. `tar` passe en 8.x pour son seul parent `@mapbox/node-pre-gyp` (n'utilise que `extract`/`create`, build CJS conservé), prouvé par le build Nitro. `@vue/test-utils` 2.6 sort glob de la plage vulnérable. Restent 2 avis modérés sur glob, sans correctif hors majeure, suivis dans l'issue de l'audit quotidien.
 
+---
+
 ## 18 decembre 2026
 
 **Timeline : filtres côté API (TIM-02, TIM-03, TIM-05)** -- `GET /games/upcoming` accepte `genre`, `platform`, `company` (ids IGDB, répétables, « au moins un ») et une période `from` / `to`. Les filtres partent dans la requête IGDB, pas en mémoire : la pagination reste juste. Chaque jeu porte ses studios et éditeurs (`companies`), d'où une clé de cache `v3`.
@@ -325,3 +327,9 @@
 **Filtre multi-statut (STA-02)** -- `status` est répétable sur `GET /collection` (union des statuts). Côté web, cocher deux statuts ne filtrait plus rien : corrigé dans `useGameList`.
 
 **Règles du CDC appliquées** -- Le temps de jeu d'un jeu importé est en lecture seule (409 sur `PATCH`). `@fastify/helmet` est enfin enregistré (en-têtes de sécurité). Nouvelle route `GET /users/:userId` : la visibilité du profil (PRO-01) s'applique, avec un 404 identique pour un compte inexistant, supprimé ou non visible, pour ne rien révéler.
+
+**Plateformes externes : etude de faisabilite** -- PSN n'a pas d'API officielle : import via la librairie communautaire `psn-api` (jeton colle par le joueur, consentement explicite, seul le refresh token est garde, chiffre). Xbox : connexion Microsoft officielle, a confirmer par un essai. Epic et Nintendo : aucune API ouverte, seulement de la retro-ingenierie, donc ajout manuel par la recherche IGDB.
+
+**Pattern Adapter + Registry pour les plateformes** -- Chaque plateforme implemente `PlatformAdapter` (recuperer la bibliotheque, rapprocher les jeux, statut initial) et s'enregistre dans un registre. L'import commun ne connait que l'interface : ajouter PSN ou Xbox revient a ecrire un adaptateur. Steam est passe le premier, sans changer son contrat HTTP.
+
+**File de jobs BullMQ (#68)** -- L'enrichissement IGDB quitte le fire-and-forget pour une file sur le Redis existant : jobs persistes, 3 essais avec backoff, worker dans un processus separe. Deduplication par utilisateur tant que le job attend ; la cle est retiree au demarrage pour ne jamais perdre un jeu ajoute pendant l'execution. Limite connue : un seul worker a la fois (limite IGDB globale), un limiteur partage viendra si on en lance plusieurs.

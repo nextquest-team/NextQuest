@@ -307,3 +307,15 @@
 **Audit quotidien automatique** -- Nouveau workflow : `pnpm audit --fix=update` corrige dans les plages declarees et ouvre une PR qui ne touche que le lockfile (fusion seule si pas de majeure, pas de nouveau paquet, versions de plus de 3 jours). Le reste va dans une issue suivie. Fusion sans humain si on branche une GitHub App, procedure dans `docs/setup-github.md`.
 
 **SDK Expo 58 et fin des alertes tar** -- L'app mobile passe du SDK 52 au 58 (react-native 0.88.2, React 19.3) : react-native 0.86 tournait hors SDK depuis une montée isolée de Dependabot, et `main` pointait vers `expo-router`, absent. `tar` passe en 8.x pour son seul parent `@mapbox/node-pre-gyp` (n'utilise que `extract`/`create`, build CJS conservé), prouvé par le build Nitro. `@vue/test-utils` 2.6 sort glob de la plage vulnérable. Restent 2 avis modérés sur glob, sans correctif hors majeure, suivis dans l'issue de l'audit quotidien.
+
+## 18 decembre 2026
+
+**Timeline : filtres côté API (TIM-02, TIM-03, TIM-05)** -- `GET /games/upcoming` accepte `genre`, `platform`, `company` (ids IGDB, répétables, « au moins un ») et une période `from` / `to`. Les filtres partent dans la requête IGDB, pas en mémoire : la pagination reste juste. Chaque jeu porte ses studios et éditeurs (`companies`), d'où une clé de cache `v3`.
+
+**Jeux courts (REC-04)** -- `maxPlaytime` (minutes) sur `GET /recommendations` et sur le refresh. Seuls les jeux à durée connue et inférieure ou égale sont gardés : une durée inconnue n'est jamais présentée comme courte. En mode groupé, un bucket vide de jeux courts n'est pas rechargé pour autant.
+
+**Accepter une quête ajoute le jeu (#108)** -- Le feedback `added` met le jeu dans la collection en « à faire », ou réactive le jeu ignoré, dans la même transaction. Un verrou consultatif par joueur et par jeu empêche le doublon que la contrainte unique laisse passer (lignes sans plateforme).
+
+**Filtre multi-statut (STA-02)** -- `status` est répétable sur `GET /collection` (union des statuts). Côté web, cocher deux statuts ne filtrait plus rien : corrigé dans `useGameList`.
+
+**Règles du CDC appliquées** -- Le temps de jeu d'un jeu importé est en lecture seule (409 sur `PATCH`). `@fastify/helmet` est enfin enregistré (en-têtes de sécurité). Nouvelle route `GET /users/:userId` : la visibilité du profil (PRO-01) s'applique, avec un 404 identique pour un compte inexistant, supprimé ou non visible, pour ne rien révéler.

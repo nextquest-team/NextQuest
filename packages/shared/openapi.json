@@ -2443,7 +2443,42 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "Derniere synchronisation de la bibliotheque, null si jamais"
+                            "description": "Derniere synchronisation REUSSIE de la bibliotheque, null si jamais"
+                          },
+                          "lastSyncStatus": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "ok",
+                                  "error",
+                                  "reauth_required"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Etat du dernier essai : ok, error (reessai automatique plus tard) ou reauth_required (relier le compte). Null si jamais synchronise"
+                          },
+                          "lastSyncError": {
+                            "description": "Message lisible si le dernier essai a echoue",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lastSyncAttemptAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Debut du dernier essai, reussi ou non"
                           }
                         },
                         "required": [
@@ -2452,7 +2487,10 @@
                           "apiAvailable",
                           "linked",
                           "externalUsername",
-                          "lastSyncedAt"
+                          "lastSyncedAt",
+                          "lastSyncStatus",
+                          "lastSyncError",
+                          "lastSyncAttemptAt"
                         ],
                         "additionalProperties": false
                       }
@@ -2468,6 +2506,402 @@
             }
           },
           "401": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/platforms/{code}/sync": {
+      "post": {
+        "operationId": "syncPlatform",
+        "summary": "Lancer la synchronisation d'une plateforme liee",
+        "tags": [
+          "Platforms"
+        ],
+        "description": "Met en file la synchronisation de la bibliotheque (et des succes) du compte lie. Repond 202 tout de suite ; l'etat se lit dans la liste des services.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50
+            },
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "description": "Code du service (steam, psn...)"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Synchronisation mise en file, elle s'execute en tache de fond",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "queued": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "queued"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Synchronisation mise en file, elle s'execute en tache de fond"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/collection/{userGameId}/achievements": {
+      "get": {
+        "operationId": "getGameAchievements",
+        "summary": "Succes et trophees d'un jeu de la collection",
+        "tags": [
+          "Collection"
+        ],
+        "description": "Renvoie les succes synchronises du jeu, debloques d'abord (date decroissante) puis verrouilles. `syncedAt` nul = succes pas encore synchronises ; `total` a 0 avec `syncedAt` = jeu sans succes.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "userGameId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Succes d'un jeu de la collection, debloques d'abord",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "syncedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Date de derniere synchro des succes, null = pas encore synchronises"
+                    },
+                    "unlocked": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "0 avec syncedAt renseigne = aucun succes pour ce jeu"
+                    },
+                    "achievements": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "externalId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "iconUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "unlocked": {
+                            "type": "boolean"
+                          },
+                          "unlockedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Date de deblocage, nulle si inconnue ou verrouille"
+                          },
+                          "rarity": {
+                            "description": "Pourcentage de joueurs qui l'ont debloque, 0-100",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "externalId",
+                          "name",
+                          "description",
+                          "iconUrl",
+                          "unlocked",
+                          "unlockedAt",
+                          "rarity"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "syncedAt",
+                    "unlocked",
+                    "total",
+                    "achievements"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Succes d'un jeu de la collection, debloques d'abord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requete invalide (erreur de validation ou erreur metier)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Libelle de l'erreur",
+                          "enum": [
+                            "Validation Error"
+                          ]
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "description": "Chemin du champ invalide (ex: email)"
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Raison de l'invalidite"
+                              }
+                            },
+                            "required": [
+                              "field",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Liste des champs invalides"
+                        }
+                      },
+                      "required": [
+                        "error",
+                        "details"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur de validation des entrees"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Message d'erreur lisible"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur"
+                    }
+                  ],
+                  "description": "Requete invalide (erreur de validation ou erreur metier)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Erreur",
             "content": {
               "application/json": {

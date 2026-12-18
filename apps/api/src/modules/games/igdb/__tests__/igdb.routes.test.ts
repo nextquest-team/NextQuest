@@ -134,6 +134,23 @@ describe("POST /api/admin/games/enrich", () => {
     expect(res.statusCode).toBe(202);
     expect(enqueueIgdbEnrich).toHaveBeenCalledWith(null, { thenRecommend: false });
   });
+
+  // Garde-fou : la limite doit etre declaree par config.rateLimit. La forme
+  // preHandler: app.rateLimit(...) laissait passer toutes les requetes.
+  it("429 au-dela de 2 appels par minute", async () => {
+    const app = await buildApp();
+    const token = app.jwt.sign({ sub: "admin-1", role: "admin" });
+    const codes: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/admin/games/enrich",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      codes.push(res.statusCode);
+    }
+    expect(codes).toEqual([202, 202, 429]);
+  });
 });
 
 describe("GET /api/games/upcoming", () => {

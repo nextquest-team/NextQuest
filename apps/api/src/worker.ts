@@ -2,6 +2,8 @@ import { config } from "dotenv";
 config({ path: "../../.env" });
 import pino from "pino";
 import { startWorkers } from "./lib/jobs/workers.js";
+import { closeQueues } from "./lib/jobs/queues.js";
+import { closeIgdbEnrichQueue } from "./lib/jobs/igdb-enrich.queue.js";
 
 // Processus separe de l'API : il consomme les files BullMQ (enrichissement IGDB...).
 const log = pino({
@@ -24,6 +26,8 @@ async function shutdown(signal: string) {
   stopping = true;
   log.info({ signal }, "arret du worker");
   await handle.close();
+  await closeIgdbEnrichQueue();
+  await closeQueues();
   process.exit(0);
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

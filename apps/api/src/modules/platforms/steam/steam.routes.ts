@@ -2,7 +2,12 @@ import type { FastifyInstance } from "fastify";
 import { buildSteamLoginUrl, verifySteamAssertion } from "./steam.openid.js";
 import { getPlayerSummary } from "./steam.client.js";
 import { steamAdapter } from "./steam.adapter.js";
-import { importLibrary } from "../core/library-import.service.js";
+import {
+  runPlatformSync,
+  markSyncFailure,
+  readableSyncError,
+} from "../core/platform-sync.service.js";
+import { PlatformAccessError } from "../core/platform-errors.js";
 import {
   linkSteamAccount,
   unlinkSteamAccount,
@@ -35,7 +40,7 @@ export async function steamRoutes(app: FastifyInstance) {
     "/platforms/steam/link",
     {
       onRequest: [requireAuth],
-      preHandler: app.rateLimit({ max: 30, timeWindow: "1 minute" }),
+      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
       schema: {
         tags: ["Platforms"],
         operationId: "linkSteam",
@@ -65,7 +70,7 @@ export async function steamRoutes(app: FastifyInstance) {
   app.get(
     "/platforms/steam/callback",
     {
-      preHandler: app.rateLimit({ max: 20, timeWindow: "1 minute" }),
+      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
       schema: {
         tags: ["Platforms"],
         operationId: "steamCallback",
@@ -170,7 +175,7 @@ export async function steamRoutes(app: FastifyInstance) {
     "/platforms/steam/import",
     {
       onRequest: [requireAuth],
-      preHandler: app.rateLimit({ max: 10, timeWindow: "1 minute" }),
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
       schema: {
         tags: ["Platforms"],
         operationId: "importSteamLibrary",
@@ -192,50 +197,59 @@ export async function steamRoutes(app: FastifyInstance) {
         return reply.code(409).send({ error: "Aucun compte Steam lie" });
       }
 
-      let ownedGames;
+      // Meme service de synchro que le job `platform-sync` : il ecrit la date et le
+      // statut, enfile les succes. L'enrichissement IGDB est branche ici sur le
+      // suivi de progression de la modale du front.
+      // On ecrit d'abord un etat "running" : la modale se ferme sur "done", et un
+      // "done" laisse par un import precedent la fermerait avant le debut du job.
+      // enrichGames reecrit ensuite le vrai run. markEnrichStart ne leve jamais.
+      const attemptAt = new Date();
+      let outcome;
       try {
-        ownedGames = await steamAdapter.fetchLibrary(account);
-      } catch {
+        outcome = await runPlatformSync(account.connectionId, {
+          attemptAt,
+          failOnEmpty: true,
+          adapter: steamAdapter,
+          log: request.log,
+          deps: {
+            enqueueEnrich: async (id) => {
+              const placeholderRunId = await markEnrichStart(id, []);
+              try {
+                await enqueueIgdbEnrich(id, { thenRecommend: true });
+              } catch (err) {
+                // L'import est deja ecrit : un Redis en panne ne doit pas le faire
+                // echouer. Aucun job ne cloturera l'etat "running" pose plus haut :
+                // on le clot nous-memes, sinon la modale tournerait jusqu'a
+                // l'expiration de la cle.
+                await markEnrichDone(id, placeholderRunId);
+                throw err;
+              }
+            },
+          },
+        });
+      } catch (err) {
+        await markSyncFailure(
+          account.connectionId,
+          "error",
+          readableSyncError(err),
+          attemptAt,
+        ).catch(() => {});
+        if (err instanceof PlatformAccessError) {
+          return reply.send({
+            imported: 0,
+            warning:
+              "Aucun jeu recupere. Verifie que les details de jeu de ton profil Steam sont en public.",
+          });
+        }
         return reply.code(502).send({
           error: "Steam est temporairement indisponible. Reessaie plus tard.",
         });
       }
 
-      if (ownedGames.length === 0) {
-        return reply.send({
-          imported: 0,
-          warning:
-            "Aucun jeu recupere. Verifie que les details de jeu de ton profil Steam sont en public.",
-        });
+      if (outcome.kind === "gone") {
+        return reply.code(409).send({ error: "Aucun compte Steam lie" });
       }
-
-      const { imported } = await importLibrary(
-        userId,
-        steamAdapter,
-        ownedGames,
-        request.log,
-      );
-
-      // Enrichissement IGDB puis recos via la file de jobs : on ne bloque pas la
-      // reponse (l'user voit sa biblio tout de suite, metadonnees et recos arrivent
-      // apres). Les passes sont idempotentes.
-      // On ecrit d'abord un etat "running" : la modale du front se ferme sur "done",
-      // et un "done" laisse par un import precedent la fermerait avant le debut du job.
-      // enrichGames reecrit ensuite le vrai run.
-      // markEnrichStart ne leve jamais (best-effort).
-      const placeholderRunId = await markEnrichStart(userId, []);
-      try {
-        await enqueueIgdbEnrich(userId, { thenRecommend: true });
-      } catch (err) {
-        // L'import est deja ecrit : un Redis en panne ne doit pas le faire echouer.
-        // Le prochain declenchement rattrapera l'enrichissement. Aucun job ne
-        // cloturera l'etat "running" pose plus haut : on le clot nous-memes, sinon
-        // la modale du front tournerait jusqu'a l'expiration de la cle.
-        request.log.error({ err }, "Enfilement de l'enrichissement post-import echoue");
-        await markEnrichDone(userId, placeholderRunId);
-      }
-
-      return reply.send({ imported });
+      return reply.send({ imported: outcome.result.imported });
     },
   );
 

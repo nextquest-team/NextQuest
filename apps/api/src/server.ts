@@ -24,8 +24,8 @@ import { gamesRoutes } from "./modules/games/games.routes.js";
 import { platformsRoutes } from "./modules/referentials/platforms.routes.js";
 import { genresRoutes } from "./modules/referentials/genres.routes.js";
 import { closeIgdbEnrichQueue } from "./lib/jobs/igdb-enrich.queue.js";
+import { closeQueues } from "./lib/jobs/queues.js";
 import { startWorkers, type WorkerHandle } from "./lib/jobs/workers.js";
-import { scheduleReleaseRefresh } from "./modules/games/refresh/release-refresh.scheduler.js";
 
 const app = Fastify({
   logger: {
@@ -51,6 +51,7 @@ let inlineWorker: WorkerHandle | null = null;
 app.addHook("onClose", async () => {
   await inlineWorker?.close();
   await closeIgdbEnrichQueue();
+  await closeQueues();
 });
 
 async function start() {
@@ -98,8 +99,6 @@ async function start() {
     inlineWorker = startWorkers(app.log);
     app.log.info("worker de jobs demarre dans le processus de l'API");
   }
-
-  scheduleReleaseRefresh(app.log);
 }
 
 start().catch((err) => {

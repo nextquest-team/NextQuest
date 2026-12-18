@@ -17,3 +17,12 @@ export class RetryablePlatformError extends Error {
     this.name = "RetryablePlatformError";
   }
 }
+
+// Jeton expire ou revoque (PSN, Xbox) : le joueur doit relier son compte, rien ne
+// sert de reessayer. Le statut de synchro passe a `reauth_required`.
+export class ReauthRequiredError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ReauthRequiredError";
+  }
+}

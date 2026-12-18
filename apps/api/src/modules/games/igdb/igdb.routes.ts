@@ -23,7 +23,7 @@ export async function igdbRoutes(app: FastifyInstance) {
     "/games/upcoming",
     {
       onRequest: [requireAuth],
-      preHandler: app.rateLimit({ max: 60, timeWindow: "1 minute" }),
+      config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
       schema: {
         tags: ["Games"],
         operationId: "getUpcomingGames",
@@ -55,7 +55,7 @@ export async function igdbRoutes(app: FastifyInstance) {
     "/games/igdb/:igdbId",
     {
       onRequest: [requireAuth],
-      preHandler: app.rateLimit({ max: 60, timeWindow: "1 minute" }),
+      config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
       schema: {
         tags: ["Games"],
         operationId: "getIgdbGame",
@@ -89,7 +89,7 @@ export async function igdbRoutes(app: FastifyInstance) {
     "/games/igdb/search",
     {
       onRequest: [requireAuth],
-      preHandler: app.rateLimit({ max: 60, timeWindow: "1 minute" }),
+      config: { rateLimit: { max: 60, timeWindow: "1 minute" } },
       schema: {
         tags: ["Games"],
         operationId: "searchIgdbGames",
@@ -121,7 +121,7 @@ export async function igdbRoutes(app: FastifyInstance) {
     "/users/me/library/enrich",
     {
       onRequest: [requireAuth],
-      preHandler: app.rateLimit({ max: 5, timeWindow: "1 minute" }),
+      config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
       schema: {
         tags: ["Games"],
         operationId: "enrichMyLibrary",
@@ -151,7 +151,7 @@ export async function igdbRoutes(app: FastifyInstance) {
     "/admin/games/enrich",
     {
       onRequest: [requireAuth, requireAdmin],
-      preHandler: app.rateLimit({ max: 2, timeWindow: "1 minute" }),
+      config: { rateLimit: { max: 2, timeWindow: "1 minute" } },
       schema: {
         tags: ["Admin"],
         operationId: "enrichCatalog",

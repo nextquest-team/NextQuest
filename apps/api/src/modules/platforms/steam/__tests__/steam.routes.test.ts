@@ -15,6 +15,12 @@ vi.mock("../../../../lib/jobs/igdb-enrich.queue.js", () => ({
   enqueueIgdbEnrich: vi.fn().mockResolvedValue(undefined),
 }));
 
+// Frontiere : la file des succes (Redis), pour ne rien poser dans le Redis partage.
+vi.mock("../../../../lib/jobs/queues.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../../lib/jobs/queues.js")>()),
+  enqueueAchievementsSync: vi.fn().mockResolvedValue(undefined),
+}));
+
 import Fastify from "fastify";
 import { ZodError } from "zod";
 import { validatorCompiler, serializerCompiler } from "fastify-type-provider-zod";
@@ -26,6 +32,7 @@ import { steamRoutes } from "../steam.routes.js";
 import { verifySteamAssertion } from "../steam.openid.js";
 import { getOwnedGames, getPlayerSummary } from "../steam.client.js";
 import { linkSteamAccount } from "../steam.service.js";
+import { enqueueAchievementsSync } from "../../../../lib/jobs/queues.js";
 import { enqueueIgdbEnrich } from "../../../../lib/jobs/igdb-enrich.queue.js";
 import { markEnrichStart, readEnrichProgress } from "../../../games/igdb/enrich-progress.js";
 
@@ -208,6 +215,24 @@ describe("DELETE /api/platforms/steam", () => {
 });
 
 describe("POST /api/platforms/steam/import", () => {
+  // Garde-fou : la limite (10/min) doit etre active. La forme
+  // preHandler: app.rateLimit(...) laissait passer toutes les requetes.
+  it("renvoie 429 au-dela de 10 imports par minute", async () => {
+    const app = await buildApp();
+    const { token } = await createUserAndToken(app);
+    const codes: number[] = [];
+    for (let i = 0; i < 11; i++) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/platforms/steam/import",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      codes.push(res.statusCode);
+    }
+    expect(codes.slice(0, 10).every((c) => c === 409)).toBe(true);
+    expect(codes[10]).toBe(429);
+  });
+
   it("renvoie 409 si aucun compte Steam n'est lie", async () => {
     const app = await buildApp();
     const { token } = await createUserAndToken(app);
@@ -268,6 +293,68 @@ describe("POST /api/platforms/steam/import", () => {
     });
 
     expect(res.statusCode).toBe(502);
+  });
+
+  it("ecrit la date et le statut de synchro, et met en file les succes des jeux deja lances", async () => {
+    const app = await buildApp();
+    const { userId, token } = await createUserAndToken(app);
+    await linkSteamAccount(userId, "76561198000000000", "Gaben");
+    mockedGetOwnedGames.mockResolvedValue([
+      { appid: 570, name: "Dota 2", playtimeMinutes: 1200 },
+      { appid: 571, name: "Jamais lance", playtimeMinutes: 0 },
+    ]);
+
+    await app.inject({
+      method: "POST",
+      url: "/api/platforms/steam/import",
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+    const [c] = await db.select().from(connectedServices).where(eq(connectedServices.userId, userId));
+    expect(c.lastSyncStatus).toBe("ok");
+    expect(c.lastSyncedAt).not.toBeNull();
+    const jobs = vi.mocked(enqueueAchievementsSync).mock.calls[0][0];
+    expect(jobs.map((j) => j.externalId)).toEqual(["570"]);
+  });
+
+  it("une panne Steam ecrit le statut error avec un message sans detail technique", async () => {
+    const app = await buildApp();
+    const { userId, token } = await createUserAndToken(app);
+    await linkSteamAccount(userId, "76561198000000000", "Gaben");
+    mockedGetOwnedGames.mockRejectedValue(new Error("HTTP 500 key=SECRET"));
+
+    await app.inject({
+      method: "POST",
+      url: "/api/platforms/steam/import",
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+    const [c] = await db.select().from(connectedServices).where(eq(connectedServices.userId, userId));
+    expect(c.lastSyncStatus).toBe("error");
+    expect(c.lastSyncError).not.toContain("SECRET");
+    expect(c.lastSyncedAt).toBeNull();
+  });
+
+  it("un profil prive garde le contrat {imported:0, warning} et ecrit le statut error", async () => {
+    const app = await buildApp();
+    const { userId, token } = await createUserAndToken(app);
+    await linkSteamAccount(userId, "76561198000000000", "Gaben");
+    mockedGetOwnedGames.mockResolvedValue([]);
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/platforms/steam/import",
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({
+      imported: 0,
+      warning:
+        "Aucun jeu recupere. Verifie que les details de jeu de ton profil Steam sont en public.",
+    });
+    const [c] = await db.select().from(connectedServices).where(eq(connectedServices.userId, userId));
+    expect(c.lastSyncStatus).toBe("error");
   });
 
   it("met l'enrichissement IGDB en file (avec les recos) apres import", async () => {

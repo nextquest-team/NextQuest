@@ -53,6 +53,11 @@ export const recommendationGameMetaSchema = z
     releaseDate: z.string().nullable().describe("Date de sortie (ISO 8601)"),
     releaseStatus: z.string().nullable().describe("Statut de sortie (ex: released, upcoming)"),
     igdbRating: z.number().nullable().describe("Note IGDB (0-100)"),
+    avgPlaytimeMinutes: z
+      .number()
+      .int()
+      .nullable()
+      .describe("Duree moyenne pour finir le jeu, en minutes (null si inconnue)"),
     genres: z.array(genreRefSchema).describe("Genres du jeu"),
   })
   .describe("Metadonnees du jeu recommande");
@@ -93,6 +98,7 @@ export type RecommendationRow = {
   releaseDate: string | null;
   releaseStatus: string | null;
   igdbRating: number | null;
+  avgPlaytime?: number | null;
 };
 
 function assertRecoBucket(bucket: string): RecommendationDTO["bucket"] {
@@ -123,6 +129,7 @@ export function toRecommendationDTO(
       releaseDate: row.releaseDate,
       releaseStatus: row.releaseStatus,
       igdbRating: row.igdbRating,
+      avgPlaytimeMinutes: row.avgPlaytime ?? null,
       genres,
     },
   };

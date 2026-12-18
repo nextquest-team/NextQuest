@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import Fastify from "fastify";
 import { db, users, games, recommendations, gameGenres, genres, userGames } from "@nextquest/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { validatorCompiler, serializerCompiler } from "fastify-type-provider-zod";
 import { registerJwt } from "../../../plugins/jwt.js";
 import { registerErrorHandler } from "../../../lib/error-handler.js";
@@ -924,5 +924,186 @@ describe("POST /api/recommendations/refresh", () => {
     expect(body.libraryUnplayed[0].game.id).toBe(nextGameIds.library_unplayed);
     expect(body.discovery[0].game.id).toBe(nextGameIds.discovery);
     expect(body.upcoming[0].game.id).toBe(nextGameIds.upcoming);
+  });
+});
+
+// Issue #108 : accepter une quete (feedback "added") doit mettre le jeu dans la
+// collection, en "a faire", sans doublon.
+describe("POST /api/recommendations/:id/feedback avec added", () => {
+  async function seedReco(bucket: "discovery" | "upcoming" = "discovery") {
+    const [u] = await db
+      .insert(users)
+      .values({ email: "quete@test.com", username: "quete", passwordHash: "x" })
+      .returning({ id: users.id });
+    const [g] = await db
+      .insert(games)
+      .values({ title: "Jeu propose", slug: "jeu-propose" })
+      .returning({ id: games.id });
+    const [reco] = await db
+      .insert(recommendations)
+      .values({
+        userId: u.id,
+        gameId: g.id,
+        bucket,
+        score: "0.9",
+        reason: { text: "x", factors: {} },
+      })
+      .returning({ id: recommendations.id });
+    return { userId: u.id, gameId: g.id, recoId: reco.id };
+  }
+
+  async function feedback(
+    app: Awaited<ReturnType<typeof buildApp>>,
+    userId: string,
+    recoId: string,
+    action: "added" | "dismissed",
+  ) {
+    return app.inject({
+      method: "POST",
+      url: `/api/recommendations/${recoId}/feedback`,
+      headers: { authorization: `Bearer ${app.jwt.sign({ sub: userId })}` },
+      payload: { action },
+    });
+  }
+
+  function rowsOf(userId: string, gameId: string) {
+    return db
+      .select({
+        status: userGames.status,
+        platformId: userGames.platformId,
+        serviceId: userGames.serviceId,
+        excludedAt: userGames.excludedAt,
+      })
+      .from(userGames)
+      .where(and(eq(userGames.userId, userId), eq(userGames.gameId, gameId)));
+  }
+
+  // Casse attrapee : le bug de l'issue (feedback seul, aucune ligne creee) ou
+  // un mauvais statut initial.
+  it("ajoute le jeu a la collection en a faire, sans plateforme", async () => {
+    const app = await buildApp();
+    const { userId, gameId, recoId } = await seedReco();
+    const res = await feedback(app, userId, recoId, "added");
+    expect(res.statusCode).toBe(200);
+    expect(await rowsOf(userId, gameId)).toEqual([
+      { status: "backlog", platformId: null, serviceId: null, excludedAt: null },
+    ]);
+  });
+
+  // Casse attrapee : l'ajout declenche sur n'importe quel feedback.
+  it("un refus n'ajoute rien a la collection", async () => {
+    const app = await buildApp();
+    const { userId, gameId, recoId } = await seedReco();
+    await feedback(app, userId, recoId, "dismissed");
+    expect(await rowsOf(userId, gameId)).toEqual([]);
+  });
+
+  // Casse attrapee : insertion d'un doublon au lieu de reactiver le jeu ignore,
+  // ou statut ecrase par "a faire".
+  it("reactive un jeu ignore sans toucher a son statut", async () => {
+    const app = await buildApp();
+    const { userId, gameId, recoId } = await seedReco();
+    await db
+      .insert(userGames)
+      .values({ userId, gameId, status: "abandoned", excludedAt: new Date() });
+    await feedback(app, userId, recoId, "added");
+    expect(await rowsOf(userId, gameId)).toEqual([
+      { status: "abandoned", platformId: null, serviceId: null, excludedAt: null },
+    ]);
+  });
+
+  // Casse attrapee : doublon quand le jeu est deja possede (Postgres ne protege
+  // pas les lignes sans plateforme par la contrainte unique).
+  it("ne cree pas de doublon si le jeu est deja dans la collection", async () => {
+    const app = await buildApp();
+    const { userId, gameId, recoId } = await seedReco();
+    await db.insert(userGames).values({ userId, gameId, status: "playing" });
+    await feedback(app, userId, recoId, "added");
+    expect(await rowsOf(userId, gameId)).toEqual([
+      { status: "playing", platformId: null, serviceId: null, excludedAt: null },
+    ]);
+  });
+});
+
+// REC-04 : jeux courts. maxPlaytime (minutes) ne garde que les jeux dont la
+// duree moyenne est connue et tient dans le temps disponible.
+describe("GET /api/recommendations avec maxPlaytime", () => {
+  async function seedDurations() {
+    const [u] = await db
+      .insert(users)
+      .values({ email: "court@test.com", username: "court", passwordHash: "x" })
+      .returning({ id: users.id });
+    const durations: Array<[string, number | null]> = [
+      ["Court", 90],
+      ["Pile", 120],
+      ["Long", 121],
+      ["Inconnu", null],
+    ];
+    for (const [title, avgPlaytime] of durations) {
+      const [g] = await db
+        .insert(games)
+        .values({ title, slug: `duree-${title.toLowerCase()}`, avgPlaytime })
+        .returning({ id: games.id });
+      await db.insert(recommendations).values({
+        userId: u.id,
+        gameId: g.id,
+        bucket: "discovery",
+        score: "0.5",
+        reason: { text: "x", factors: {} },
+      });
+    }
+    return { userId: u.id };
+  }
+
+  // Casses attrapees : filtre absent, borne exclue (< au lieu de <=), jeu sans
+  // duree presente comme court, total calcule sans le filtre.
+  it("ne garde que les durees connues inferieures ou egales au temps disponible", async () => {
+    const app = await buildApp();
+    const { userId } = await seedDurations();
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/recommendations?bucket=discovery&maxPlaytime=120",
+      headers: { authorization: `Bearer ${app.jwt.sign({ sub: userId })}` },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.total).toBe(2);
+    expect(
+      body.items
+        .map((i: { game: { title: string; avgPlaytimeMinutes: number | null } }) => [
+          i.game.title,
+          i.game.avgPlaytimeMinutes,
+        ])
+        .sort(),
+    ).toEqual([
+      ["Court", 90],
+      ["Pile", 120],
+    ]);
+  });
+
+  // Casse attrapee : le filtre oublie dans la reponse groupee (sans bucket).
+  it("filtre aussi la reponse groupee", async () => {
+    const app = await buildApp();
+    const { userId } = await seedDurations();
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/recommendations?maxPlaytime=100",
+      headers: { authorization: `Bearer ${app.jwt.sign({ sub: userId })}` },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().discovery.map((i: { game: { title: string } }) => i.game.title)).toEqual([
+      "Court",
+    ]);
+  });
+
+  it("400 si maxPlaytime n'est pas un nombre de minutes positif", async () => {
+    const app = await buildApp();
+    const { userId } = await seedDurations();
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/recommendations?maxPlaytime=0",
+      headers: { authorization: `Bearer ${app.jwt.sign({ sub: userId })}` },
+    });
+    expect(res.statusCode).toBe(400);
   });
 });

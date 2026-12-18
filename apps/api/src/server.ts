@@ -3,6 +3,7 @@ config({ path: "../../.env" });
 import Fastify from "fastify";
 import { validatorCompiler, serializerCompiler } from "fastify-type-provider-zod";
 import { registerCors } from "./plugins/cors.js";
+import { registerHelmet } from "./plugins/helmet.js";
 import { registerSwagger } from "./plugins/swagger.js";
 import { registerJwt } from "./plugins/jwt.js";
 import { registerCookie } from "./plugins/cookie.js";
@@ -13,6 +14,7 @@ import { authRoutes } from "./modules/auth/auth.routes.js";
 import { oauthRoutes } from "./modules/auth/oauth/oauth.routes.js";
 import { usersRoutes } from "./modules/users/users.routes.js";
 import { avatarRoutes } from "./modules/users/avatar.routes.js";
+import { publicProfileRoutes } from "./modules/users/public-profile.routes.js";
 import { isStorageConfigured, ensureBucket } from "./lib/storage.js";
 import { platformServicesRoutes } from "./modules/platforms/core/platforms.routes.js";
 import { steamRoutes } from "./modules/platforms/steam/steam.routes.js";
@@ -55,9 +57,10 @@ app.addHook("onClose", async () => {
 });
 
 async function start() {
-  // L'ordre d'enregistrement compte : CORS et Swagger d'abord (infra),
-  // puis JWT et Cookie (securite), puis les routes (fonctionnel)
+  // L'ordre d'enregistrement compte : CORS, en-tetes de securite et Swagger
+  // d'abord (infra), puis JWT et Cookie (securite), puis les routes (fonctionnel)
   await registerCors(app);
+  await registerHelmet(app);
   await registerSwagger(app);
   await registerJwt(app);
   await registerCookie(app);
@@ -67,6 +70,7 @@ async function start() {
   await app.register(authRoutes, { prefix: "/api" });
   await app.register(usersRoutes, { prefix: "/api" });
   await app.register(avatarRoutes, { prefix: "/api" });
+  await app.register(publicProfileRoutes, { prefix: "/api" });
   await app.register(steamRoutes, { prefix: "/api" });
   await app.register(platformServicesRoutes, { prefix: "/api" });
   await app.register(collectionRoutes, { prefix: "/api" });

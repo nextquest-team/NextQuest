@@ -1942,6 +1942,262 @@
         }
       }
     },
+    "/api/users/{userId}": {
+      "get": {
+        "operationId": "getPublicProfile",
+        "summary": "Profil d'un joueur, selon la visibilite qu'il a choisie",
+        "tags": [
+          "Users"
+        ],
+        "description": "Renvoie le profil d'un joueur (pseudo, nom affiche, avatar, bio, pays, plateforme favorite, liens), jamais son email ni sa date de naissance. Visibilite : public = tout joueur connecte ; friends_only = le proprietaire et ses amis acceptes ; private = le proprietaire seul. Un blocage dans un sens ou dans l'autre ferme le profil. Compte inexistant, supprime ou profil non visible : meme 404.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "userId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profil d'un joueur, tel que les autres joueurs peuvent le voir",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Identifiant unique de l'utilisateur"
+                    },
+                    "username": {
+                      "type": "string",
+                      "description": "Nom d'utilisateur unique"
+                    },
+                    "displayName": {
+                      "description": "Nom d'affichage public",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "avatarUrl": {
+                      "description": "URL de l'avatar",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "bio": {
+                      "description": "Biographie",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "country": {
+                      "description": "Code pays ISO 3166-1 alpha-2",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "favoritePlatform": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "pc",
+                            "playstation",
+                            "xbox",
+                            "nintendo",
+                            "mobile"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Plateforme mise en avant sur le profil"
+                    },
+                    "socialLinks": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "twitch": {
+                              "type": "string",
+                              "maxLength": 255,
+                              "format": "uri"
+                            },
+                            "youtube": {
+                              "type": "string",
+                              "maxLength": 255,
+                              "format": "uri"
+                            },
+                            "discord": {
+                              "type": "string",
+                              "maxLength": 255,
+                              "format": "uri"
+                            },
+                            "twitter": {
+                              "type": "string",
+                              "maxLength": 255,
+                              "format": "uri"
+                            },
+                            "instagram": {
+                              "type": "string",
+                              "maxLength": 255,
+                              "format": "uri"
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Liens sociaux whitelists"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "username",
+                    "displayName",
+                    "avatarUrl",
+                    "bio",
+                    "country",
+                    "favoritePlatform",
+                    "socialLinks"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Profil d'un joueur, tel que les autres joueurs peuvent le voir"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requete invalide (erreur de validation ou erreur metier)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Libelle de l'erreur",
+                          "enum": [
+                            "Validation Error"
+                          ]
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "description": "Chemin du champ invalide (ex: email)"
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Raison de l'invalidite"
+                              }
+                            },
+                            "required": [
+                              "field",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Liste des champs invalides"
+                        }
+                      },
+                      "required": [
+                        "error",
+                        "details"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur de validation des entrees"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Message d'erreur lisible"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur"
+                    }
+                  ],
+                  "description": "Requete invalide (erreur de validation ou erreur metier)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/platforms/steam/link": {
       "get": {
         "operationId": "linkSteam",
@@ -3151,16 +3407,32 @@
         "tags": [
           "Collection"
         ],
-        "description": "Liste paginee de la collection de l'utilisateur, genres/tags inline. Filtrable par statut, plateforme(s) (platformId, repetable dans l'URL pour matcher plusieurs plateformes a la fois) et recherche texte sur le titre. Triable via sortBy (recent par defaut, platform, genre). view=library (defaut) exclut les jeux ignores, view=ignored ne montre que ceux-la.",
+        "description": "Liste paginee de la collection de l'utilisateur, genres/tags inline. Filtrable par statut(s) (status, repetable dans l'URL : union des statuts coches), plateforme(s) (platformId, repetable dans l'URL pour matcher plusieurs plateformes a la fois) et recherche texte sur le titre. Triable via sortBy (recent par defaut, platform, genre). view=library (defaut) exclut les jeux ignores, view=ignored ne montre que ceux-la.",
         "parameters": [
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "backlog",
-                "playing",
-                "completed",
-                "abandoned"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "backlog",
+                    "playing",
+                    "completed",
+                    "abandoned"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "backlog",
+                      "playing",
+                      "completed",
+                      "abandoned"
+                    ]
+                  }
+                }
               ]
             },
             "in": "query",
@@ -4588,7 +4860,7 @@
         "tags": [
           "Collection"
         ],
-        "description": "Edite les champs hors statut d'un jeu de la collection (rating, review, playtimeMinutes, isHidden). Au moins un champ est requis. Le statut a sa propre route dediee (PATCH /collection/:userGameId/status).",
+        "description": "Edite les champs hors statut d'un jeu de la collection (rating, review, playtimeMinutes, isHidden). Au moins un champ est requis. Le statut a sa propre route dediee (PATCH /collection/:userGameId/status). playtimeMinutes est refuse (409) sur un jeu importe d'une plateforme : son temps de jeu vient de la plateforme.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5018,6 +5290,27 @@
             }
           },
           "404": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Erreur",
             "content": {
               "application/json": {
@@ -5917,7 +6210,7 @@
         "tags": [
           "Recommendations"
         ],
-        "description": "Sans `bucket` : renvoie les recos groupees par bucket (library_unplayed, discovery, upcoming), limit par bucket. Avec `bucket` : renvoie une page paginee (items, total) de ce bucket.",
+        "description": "Sans `bucket` : renvoie les recos groupees par bucket (library_unplayed, discovery, upcoming), limit par bucket. Avec `bucket` : renvoie une page paginee (items, total) de ce bucket. `maxPlaytime` (minutes) ne garde que les jeux dont la duree moyenne est connue et inferieure ou egale (jeux courts, REC-04).",
         "parameters": [
           {
             "schema": {
@@ -5930,6 +6223,16 @@
             },
             "in": "query",
             "name": "bucket",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6000
+            },
+            "in": "query",
+            "name": "maxPlaytime",
             "required": false
           },
           {
@@ -6077,6 +6380,19 @@
                                       "null"
                                     ]
                                   },
+                                  "avgPlaytimeMinutes": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Duree moyenne pour finir le jeu, en minutes (null si inconnue)"
+                                  },
                                   "genres": {
                                     "type": "array",
                                     "items": {
@@ -6117,6 +6433,7 @@
                                   "releaseDate",
                                   "releaseStatus",
                                   "igdbRating",
+                                  "avgPlaytimeMinutes",
                                   "genres"
                                 ],
                                 "additionalProperties": false,
@@ -6242,6 +6559,19 @@
                                       "null"
                                     ]
                                   },
+                                  "avgPlaytimeMinutes": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Duree moyenne pour finir le jeu, en minutes (null si inconnue)"
+                                  },
                                   "genres": {
                                     "type": "array",
                                     "items": {
@@ -6282,6 +6612,7 @@
                                   "releaseDate",
                                   "releaseStatus",
                                   "igdbRating",
+                                  "avgPlaytimeMinutes",
                                   "genres"
                                 ],
                                 "additionalProperties": false,
@@ -6407,6 +6738,19 @@
                                       "null"
                                     ]
                                   },
+                                  "avgPlaytimeMinutes": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Duree moyenne pour finir le jeu, en minutes (null si inconnue)"
+                                  },
                                   "genres": {
                                     "type": "array",
                                     "items": {
@@ -6447,6 +6791,7 @@
                                   "releaseDate",
                                   "releaseStatus",
                                   "igdbRating",
+                                  "avgPlaytimeMinutes",
                                   "genres"
                                 ],
                                 "additionalProperties": false,
@@ -6584,6 +6929,19 @@
                                       "null"
                                     ]
                                   },
+                                  "avgPlaytimeMinutes": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Duree moyenne pour finir le jeu, en minutes (null si inconnue)"
+                                  },
                                   "genres": {
                                     "type": "array",
                                     "items": {
@@ -6624,6 +6982,7 @@
                                   "releaseDate",
                                   "releaseStatus",
                                   "igdbRating",
+                                  "avgPlaytimeMinutes",
                                   "genres"
                                 ],
                                 "additionalProperties": false,
@@ -6867,6 +7226,16 @@
             "in": "query",
             "name": "limit",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6000
+            },
+            "in": "query",
+            "name": "maxPlaytime",
+            "required": false
           }
         ],
         "security": [
@@ -6989,6 +7358,19 @@
                                   "null"
                                 ]
                               },
+                              "avgPlaytimeMinutes": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Duree moyenne pour finir le jeu, en minutes (null si inconnue)"
+                              },
                               "genres": {
                                 "type": "array",
                                 "items": {
@@ -7029,6 +7411,7 @@
                               "releaseDate",
                               "releaseStatus",
                               "igdbRating",
+                              "avgPlaytimeMinutes",
                               "genres"
                             ],
                             "additionalProperties": false,
@@ -7154,6 +7537,19 @@
                                   "null"
                                 ]
                               },
+                              "avgPlaytimeMinutes": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Duree moyenne pour finir le jeu, en minutes (null si inconnue)"
+                              },
                               "genres": {
                                 "type": "array",
                                 "items": {
@@ -7194,6 +7590,7 @@
                               "releaseDate",
                               "releaseStatus",
                               "igdbRating",
+                              "avgPlaytimeMinutes",
                               "genres"
                             ],
                             "additionalProperties": false,
@@ -7319,6 +7716,19 @@
                                   "null"
                                 ]
                               },
+                              "avgPlaytimeMinutes": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Duree moyenne pour finir le jeu, en minutes (null si inconnue)"
+                              },
                               "genres": {
                                 "type": "array",
                                 "items": {
@@ -7359,6 +7769,7 @@
                               "releaseDate",
                               "releaseStatus",
                               "igdbRating",
+                              "avgPlaytimeMinutes",
                               "genres"
                             ],
                             "additionalProperties": false,
@@ -7670,7 +8081,7 @@
         "tags": [
           "Games"
         ],
-        "description": "Feed des jeux a venir, proxy live IGDB avec cache Redis (1h). Tri par hype (defaut) ou par date de sortie.",
+        "description": "Feed des jeux a venir, proxy live IGDB avec cache Redis (1h). Tri par hype (defaut) ou par date de sortie. Filtres cumulables, appliques par IGDB avant la pagination : genre, platform et company (ids IGDB, repetables dans l'URL, au moins un des ids ; company = studio ou editeur), from et to (periode de sortie YYYY-MM-DD, bornes incluses ; avec une periode, les jeux sans date sont exclus).",
         "parameters": [
           {
             "schema": {
@@ -7705,6 +8116,95 @@
             },
             "in": "query",
             "name": "sort",
+            "required": false
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "genre",
+            "required": false
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "platform",
+            "required": false
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "company",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "to",
             "required": false
           }
         ],
@@ -7843,6 +8343,41 @@
                               "description": "Plateforme IGDB"
                             },
                             "description": "Plateformes du jeu"
+                          },
+                          "companies": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "igdbId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Identifiant IGDB de la societe (filtre company de la timeline)"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "description": "Nom de la societe"
+                                },
+                                "developer": {
+                                  "type": "boolean",
+                                  "description": "La societe developpe le jeu (studio)"
+                                },
+                                "publisher": {
+                                  "type": "boolean",
+                                  "description": "La societe edite le jeu"
+                                }
+                              },
+                              "required": [
+                                "igdbId",
+                                "name",
+                                "developer",
+                                "publisher"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Societe impliquee dans un jeu et son role"
+                            },
+                            "description": "Studios et editeurs du jeu"
                           }
                         },
                         "required": [
@@ -7853,7 +8388,8 @@
                           "coverUrl",
                           "hypes",
                           "genres",
-                          "platforms"
+                          "platforms",
+                          "companies"
                         ],
                         "additionalProperties": false,
                         "description": "Jeu a venir (feed decouverte)"

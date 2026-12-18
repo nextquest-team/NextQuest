@@ -307,3 +307,13 @@
 **Audit quotidien automatique** -- Nouveau workflow : `pnpm audit --fix=update` corrige dans les plages declarees et ouvre une PR qui ne touche que le lockfile (fusion seule si pas de majeure, pas de nouveau paquet, versions de plus de 3 jours). Le reste va dans une issue suivie. Fusion sans humain si on branche une GitHub App, procedure dans `docs/setup-github.md`.
 
 **SDK Expo 58 et fin des alertes tar** -- L'app mobile passe du SDK 52 au 58 (react-native 0.88.2, React 19.3) : react-native 0.86 tournait hors SDK depuis une montée isolée de Dependabot, et `main` pointait vers `expo-router`, absent. `tar` passe en 8.x pour son seul parent `@mapbox/node-pre-gyp` (n'utilise que `extract`/`create`, build CJS conservé), prouvé par le build Nitro. `@vue/test-utils` 2.6 sort glob de la plage vulnérable. Restent 2 avis modérés sur glob, sans correctif hors majeure, suivis dans l'issue de l'audit quotidien.
+
+---
+
+## 18 decembre 2026
+
+**Plateformes externes : etude de faisabilite** -- PSN n'a pas d'API officielle : import via la librairie communautaire `psn-api` (jeton colle par le joueur, consentement explicite, seul le refresh token est garde, chiffre). Xbox : connexion Microsoft officielle, a confirmer par un essai. Epic et Nintendo : aucune API ouverte, seulement de la retro-ingenierie, donc ajout manuel par la recherche IGDB.
+
+**Pattern Adapter + Registry pour les plateformes** -- Chaque plateforme implemente `PlatformAdapter` (recuperer la bibliotheque, rapprocher les jeux, statut initial) et s'enregistre dans un registre. L'import commun ne connait que l'interface : ajouter PSN ou Xbox revient a ecrire un adaptateur. Steam est passe le premier, sans changer son contrat HTTP.
+
+**File de jobs BullMQ (#68)** -- L'enrichissement IGDB quitte le fire-and-forget pour une file sur le Redis existant : jobs persistes, 3 essais avec backoff, worker dans un processus separe. Deduplication par utilisateur tant que le job attend ; la cle est retiree au demarrage pour ne jamais perdre un jeu ajoute pendant l'execution. Limite connue : un seul worker a la fois (limite IGDB globale), un limiteur partage viendra si on en lance plusieurs.

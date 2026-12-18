@@ -34,6 +34,16 @@ export const platformRefSchema = z
   .describe("Plateforme IGDB");
 export type PlatformRef = z.infer<typeof platformRefSchema>;
 
+export const companyRoleSchema = z
+  .object({
+    igdbId: z.number().int().describe("Identifiant IGDB de la societe (filtre company de la timeline)"),
+    name: z.string().describe("Nom de la societe"),
+    developer: z.boolean().describe("La societe developpe le jeu (studio)"),
+    publisher: z.boolean().describe("La societe edite le jeu"),
+  })
+  .describe("Societe impliquee dans un jeu et son role");
+export type CompanyRole = z.infer<typeof companyRoleSchema>;
+
 export const upcomingGameDTOSchema = z
   .object({
     igdbId: z.number().int().describe("Identifiant IGDB du jeu"),
@@ -47,6 +57,7 @@ export const upcomingGameDTOSchema = z
     hypes: z.number().int().nullable().describe("Nombre d'anticipations IGDB"),
     genres: z.array(taxonRefSchema).describe("Genres du jeu"),
     platforms: z.array(platformRefSchema).describe("Plateformes du jeu"),
+    companies: z.array(companyRoleSchema).describe("Studios et editeurs du jeu"),
   })
   .describe("Jeu a venir (feed decouverte)");
 export type UpcomingGameDTO = z.infer<typeof upcomingGameDTOSchema>;
@@ -209,6 +220,7 @@ export function toUpcomingGameDTO(g: IgdbUpcomingGame): UpcomingGameDTO {
     hypes: g.hypes,
     genres: g.genres,
     platforms: g.platforms,
+    companies: g.companies,
   };
 }
 

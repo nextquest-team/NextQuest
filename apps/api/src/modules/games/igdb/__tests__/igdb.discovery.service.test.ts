@@ -26,6 +26,7 @@ const upcomingSample: IgdbUpcomingGame = {
   hypes: 100,
   genres: [{ igdbId: 12, name: "RPG", slug: "rpg" }],
   platforms: [{ igdbId: 6, name: "PC", abbreviation: "PC" }],
+  companies: [],
 };
 
 const detailSample: IgdbGameDetail = {
@@ -80,17 +81,64 @@ describe("getUpcomingGames", () => {
       "CID",
     );
     expect(cache.set).toHaveBeenCalledWith(
-      "igdb:upcoming:v2:hype:20:0",
+      "igdb:upcoming:v3:hype:20:0",
       expect.any(String),
       "EX",
       3600,
     );
   });
 
+  // Casses attrapees : dates mal converties (fuseau, borne de fin exclusive
+  // oubliee), date de debut passee non ramenee a maintenant.
+  it("convertit la periode en bornes epoch UTC, debut ramene a maintenant", async () => {
+    const fetchUpcoming = vi.fn(async () => []);
+    const deps = {
+      getToken: vi.fn(async () => "TOKEN"),
+      fetchUpcoming,
+      cache: fakeCache(),
+      now: () => FIXED_NOW,
+    } as unknown as DiscoveryDeps;
+
+    await getUpcomingGames(
+      { limit: 20, offset: 0, sort: "date", from: "2026-01-01", to: "2027-01-31", genre: [12] },
+      "CID",
+      deps,
+    );
+    expect(fetchUpcoming).toHaveBeenCalledWith(
+      expect.objectContaining({ fromEpoch: 1782086400, toEpoch: 1801440000, genreIds: [12] }),
+      1782086400,
+      "TOKEN",
+      "CID",
+    );
+  });
+
+  // Casse attrapee : cle de cache sans les filtres, qui servirait le feed d'un
+  // genre a quelqu'un qui en filtre un autre.
+  it("deux filtres differents ne partagent pas le meme cache", async () => {
+    const fetchUpcoming = vi
+      .fn()
+      .mockResolvedValueOnce([{ ...upcomingSample, igdbId: 1 }])
+      .mockResolvedValueOnce([{ ...upcomingSample, igdbId: 2 }]);
+    const deps = {
+      getToken: vi.fn(async () => "TOKEN"),
+      fetchUpcoming,
+      cache: fakeCache(),
+      now: () => FIXED_NOW,
+    } as unknown as DiscoveryDeps;
+
+    await getUpcomingGames({ limit: 20, offset: 0, sort: "hype", genre: [12] }, "CID", deps);
+    const other = await getUpcomingGames(
+      { limit: 20, offset: 0, sort: "hype", genre: [31] },
+      "CID",
+      deps,
+    );
+    expect(other.map((g) => g.igdbId)).toEqual([2]);
+  });
+
   it("cache hit: renvoie le cache sans appeler IGDB", async () => {
     const cache = fakeCache();
     cache.store.set(
-      "igdb:upcoming:v2:date:10:5",
+      "igdb:upcoming:v3:date:10:5",
       JSON.stringify([{ igdbId: 9, title: "Cached" }]),
     );
     const fetchUpcoming = vi.fn();

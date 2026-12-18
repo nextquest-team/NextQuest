@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import Fastify from "fastify";
-import { db, users, games, userGames } from "@nextquest/db";
+import { db, users, games, userGames, services } from "@nextquest/db";
 import { eq } from "drizzle-orm";
 import { validatorCompiler, serializerCompiler } from "fastify-type-provider-zod";
 import { registerJwt } from "../../../plugins/jwt.js";
@@ -179,6 +179,44 @@ describe("GET /api/collection", () => {
     expect(body.items[0].game.title).toBeDefined();
     expect(body.limit).toBe(20);
   });
+  // STA-02 : cocher plusieurs statuts doit filtrer sur leur union. Casses
+  // attrapees : param repete refuse (400, l'etat d'avant), filtre ignore
+  // (3 jeux renvoyes), ou intersection au lieu de l'union (0 jeu).
+  it("status repete filtre sur l'union des statuts coches", async () => {
+    const app = await buildApp();
+    const { userId } = await seedUserGame("backlog");
+    for (const [i, status] of (["playing", "completed"] as const).entries()) {
+      const [g] = await db
+        .insert(games)
+        .values({ title: `Jeu ${status}`, slug: `jeu-statut-${i}` })
+        .returning({ id: games.id });
+      await db.insert(userGames).values({ userId, gameId: g.id, status });
+    }
+    const token = app.jwt.sign({ sub: userId });
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/collection?status=backlog&status=playing",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.total).toBe(2);
+    expect(body.items.map((i: { status: string }) => i.status).sort()).toEqual([
+      "backlog",
+      "playing",
+    ]);
+  });
+  it("400 si un des statuts repetes est inconnu", async () => {
+    const app = await buildApp();
+    const { userId } = await seedUserGame();
+    const token = app.jwt.sign({ sub: userId });
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/collection?status=backlog&status=wishlist",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.statusCode).toBe(400);
+  });
   it("400 si limit > 100", async () => {
     const app = await buildApp();
     const { userId } = await seedUserGame();
@@ -234,6 +272,66 @@ describe("PATCH /api/collection/:userGameId", () => {
       payload: {},
     });
     expect(res.statusCode).toBe(400);
+  });
+  // Regle du CDC : le temps de jeu importe d'une plateforme est en lecture
+  // seule. Casse attrapee : l'ecriture passe (200) et la valeur Steam est
+  // ecrasee, ou le refus bloque aussi les autres champs envoyes avec.
+  it("409 et temps de jeu inchange si le jeu vient d'une plateforme", async () => {
+    const app = await buildApp();
+    const { userId, userGameId } = await seedUserGame();
+    const [steam] = await db
+      .select({ id: services.id })
+      .from(services)
+      .where(eq(services.code, "steam"));
+    await db
+      .update(userGames)
+      .set({ serviceId: steam.id, playtimeMinutes: 120 })
+      .where(eq(userGames.id, userGameId));
+    const token = app.jwt.sign({ sub: userId });
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/api/collection/${userGameId}`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { playtimeMinutes: 5000, rating: 9 },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(JSON.parse(res.body).error).toMatch(/temps de jeu/i);
+    const [row] = await db
+      .select({ playtimeMinutes: userGames.playtimeMinutes, rating: userGames.rating })
+      .from(userGames)
+      .where(eq(userGames.id, userGameId));
+    expect(row).toEqual({ playtimeMinutes: 120, rating: null });
+  });
+  it("un jeu importe garde sa note modifiable", async () => {
+    const app = await buildApp();
+    const { userId, userGameId } = await seedUserGame();
+    const [steam] = await db
+      .select({ id: services.id })
+      .from(services)
+      .where(eq(services.code, "steam"));
+    await db.update(userGames).set({ serviceId: steam.id }).where(eq(userGames.id, userGameId));
+    const token = app.jwt.sign({ sub: userId });
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/api/collection/${userGameId}`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { rating: 8 },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).rating).toBe(8);
+  });
+  it("un jeu ajoute a la main garde son temps de jeu modifiable", async () => {
+    const app = await buildApp();
+    const { userId, userGameId } = await seedUserGame();
+    const token = app.jwt.sign({ sub: userId });
+    const res = await app.inject({
+      method: "PATCH",
+      url: `/api/collection/${userGameId}`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { playtimeMinutes: 90 },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).playtimeMinutes).toBe(90);
   });
   it("200 met a jour la note", async () => {
     const app = await buildApp();

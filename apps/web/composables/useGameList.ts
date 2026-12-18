@@ -176,7 +176,8 @@ export function useGameList() {
         offset: (currentPage.value - 1) * LIMIT,
       }
       if (searchQuery.value.trim()) query.search = searchQuery.value.trim()
-      if (selectedStatuses.value.length === 1) query.status = selectedStatuses.value[0]!
+      // status se repete comme platformId : l'API renvoie l'union des statuts coches.
+      if (selectedStatuses.value.length > 0) query.status = selectedStatuses.value
       // platformId peut etre repete dans l'URL : ufo serialise un tableau en
       // plusieurs occurrences (?platformId=a&platformId=b), Fastify les recompose
       // en tableau cote API (match "au moins une des plateformes selectionnees").
@@ -203,7 +204,7 @@ export function useGameList() {
         method: 'PATCH',
         body: { status },
       })
-      if (selectedStatuses.value.length === 1 && !selectedStatuses.value.includes(status)) {
+      if (selectedStatuses.value.length > 0 && !selectedStatuses.value.includes(status)) {
         await fetchGames()
       }
     } catch {

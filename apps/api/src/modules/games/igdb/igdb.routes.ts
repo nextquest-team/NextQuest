@@ -29,7 +29,7 @@ export async function igdbRoutes(app: FastifyInstance) {
         operationId: "getUpcomingGames",
         summary: "Lister les jeux a venir (date de sortie future)",
         description:
-          "Feed des jeux a venir, proxy live IGDB avec cache Redis (1h). Tri par hype (defaut) ou par date de sortie.",
+          "Feed des jeux a venir, proxy live IGDB avec cache Redis (1h). Tri par hype (defaut) ou par date de sortie. Filtres cumulables, appliques par IGDB avant la pagination : genre, platform et company (ids IGDB, repetables dans l'URL, au moins un des ids ; company = studio ou editeur), from et to (periode de sortie YYYY-MM-DD, bornes incluses ; avec une periode, les jeux sans date sont exclus).",
         security: [{ bearerAuth: [] }],
         querystring: upcomingQuerySchema,
         response: {
@@ -39,9 +39,9 @@ export async function igdbRoutes(app: FastifyInstance) {
       },
     },
     async (request, reply) => {
-      const { limit, offset, sort } = request.query;
+      const { limit, offset } = request.query;
       try {
-        const items = await getUpcomingGames({ limit, offset, sort });
+        const items = await getUpcomingGames(request.query);
         return { items, limit, offset };
       } catch (err) {
         request.log.error({ err }, "IGDB upcoming indisponible");

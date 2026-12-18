@@ -4,8 +4,9 @@ import {
   games,
   genres,
   gameGenres,
+  userGames,
 } from "@nextquest/db";
-import { and, eq, isNull, inArray, desc, count, sql } from "drizzle-orm";
+import { and, eq, isNull, isNotNull, lte, inArray, desc, count, sql } from "drizzle-orm";
 import type { RECO_BUCKETS, FeedbackBody } from "./recommendations.schemas.js";
 import {
   toRecommendationDTO,
@@ -30,6 +31,7 @@ const RECO_FIELDS = {
   releaseDate: games.releaseDate,
   releaseStatus: games.releaseStatus,
   igdbRating: games.igdbRating,
+  avgPlaytime: games.avgPlaytime,
 } as const;
 
 // Genres groupes par game_id (une requete IN, assemblage en memoire). Evite N+1.
@@ -58,24 +60,31 @@ async function genresByGame(
 
 // Liste les recos d'un user, filtrables par bucket et paginees.
 // Exclut les recos avec feedback (deja swipees).
+// maxPlaytime (minutes, REC-04) ne garde que les jeux dont la duree moyenne est
+// connue et tient dans ce temps : un jeu sans duree n'est jamais presente comme court.
 export async function listRecommendations(params: {
   userId: string;
   bucket?: RecoBucket;
   limit: number;
   offset: number;
+  maxPlaytime?: number;
 }): Promise<{ items: RecommendationDTO[]; total: number }> {
-  const { userId, bucket, limit, offset } = params;
+  const { userId, bucket, limit, offset, maxPlaytime } = params;
   const conds = [
     eq(recommendations.userId, userId),
     isNull(recommendations.feedback),
   ];
   if (bucket) conds.push(eq(recommendations.bucket, bucket));
+  if (maxPlaytime !== undefined) {
+    conds.push(isNotNull(games.avgPlaytime), lte(games.avgPlaytime, maxPlaytime));
+  }
   const where = and(...conds);
 
-  // total robuste
+  // total robuste (jointure games : le filtre de duree porte sur le jeu)
   const [{ total }] = await db
     .select({ total: count() })
     .from(recommendations)
+    .innerJoin(games, eq(recommendations.gameId, games.id))
     .where(where);
   if (total === 0) return { items: [], total: 0 };
 
@@ -102,97 +111,113 @@ export async function listRecommendations(params: {
   return { items, total };
 }
 
-// Retourne les recos groupees par bucket (3 calls a listRecommendations, une par bucket).
-// Si un bucket est vide (0 recos sans feedback), appelle replenish pour l'approvisionner.
+// Retourne les recos groupees par bucket (un appel a listRecommendations par bucket).
+// Si un bucket est a sec (0 reco sans feedback), appelle replenish pour l'approvisionner.
+// Avec maxPlaytime, un bucket vide peut juste ne contenir aucun jeu court : on ne
+// le recharge que s'il est vraiment a sec, sans filtre.
 export async function getGroupedRecommendations(
   userId: string,
   limit: number,
+  maxPlaytime?: number,
 ): Promise<{
   libraryUnplayed: RecommendationDTO[];
   discovery: RecommendationDTO[];
   upcoming: RecommendationDTO[];
 }> {
-  const [libraryUnplayed, discovery, upcoming] = await Promise.all([
-    listRecommendations({
-      userId,
-      bucket: "library_unplayed",
-      limit,
-      offset: 0,
+  const list = (bucket: RecoBucket) =>
+    listRecommendations({ userId, bucket, limit, offset: 0, maxPlaytime });
+
+  const buckets: RecoBucket[] = ["library_unplayed", "discovery", "upcoming"];
+  const results = await Promise.all(buckets.map(list));
+
+  const dry = await Promise.all(
+    buckets.map(async (bucket, i) => {
+      if (results[i].total > 0) return false;
+      if (maxPlaytime === undefined) return true;
+      return (await countPending(userId, bucket)) === 0;
     }),
-    listRecommendations({
-      userId,
-      bucket: "discovery",
-      limit,
-      offset: 0,
+  );
+
+  // Replenish des buckets a sec en parallele, puis relecture de ceux-la.
+  await Promise.all(
+    buckets.map(async (bucket, i) => {
+      if (!dry[i]) return;
+      await replenishRecommendations(userId, bucket);
+      results[i] = await list(bucket);
     }),
-    listRecommendations({
-      userId,
-      bucket: "upcoming",
-      limit,
-      offset: 0,
-    }),
-  ]);
-
-  // Appliquer le replenish si un bucket est vide (refresh-when-dry)
-  const bucketResults = [
-    { bucket: "library_unplayed" as const, result: libraryUnplayed },
-    { bucket: "discovery" as const, result: discovery },
-    { bucket: "upcoming" as const, result: upcoming },
-  ];
-  const emptyBuckets = bucketResults.filter(({ result }) => result.total === 0);
-
-  // Replenish les buckets vides en parallèle
-  if (emptyBuckets.length > 0) {
-    await Promise.all(
-      emptyBuckets.map(({ bucket }) => replenishRecommendations(userId, bucket)),
-    );
-
-    // Re-query les buckets qui ont été replenish
-    const refetched = await Promise.all(
-      emptyBuckets.map(({ bucket }) =>
-        listRecommendations({
-          userId,
-          bucket,
-          limit,
-          offset: 0,
-        }),
-      ),
-    );
-
-    // Mettre à jour les résultats avec les données refetch
-    for (let i = 0; i < emptyBuckets.length; i++) {
-      const { bucket } = emptyBuckets[i];
-      const refetchedData = refetched[i];
-      if (bucket === "library_unplayed") {
-        Object.assign(libraryUnplayed, refetchedData);
-      } else if (bucket === "discovery") {
-        Object.assign(discovery, refetchedData);
-      } else if (bucket === "upcoming") {
-        Object.assign(upcoming, refetchedData);
-      }
-    }
-  }
+  );
 
   return {
-    libraryUnplayed: libraryUnplayed.items,
-    discovery: discovery.items,
-    upcoming: upcoming.items,
+    libraryUnplayed: results[0].items,
+    discovery: results[1].items,
+    upcoming: results[2].items,
   };
+}
+
+// Recos encore sans feedback d'un bucket, tous jeux confondus.
+async function countPending(userId: string, bucket: RecoBucket): Promise<number> {
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(recommendations)
+    .where(
+      and(
+        eq(recommendations.userId, userId),
+        eq(recommendations.bucket, bucket),
+        isNull(recommendations.feedback),
+      ),
+    );
+  return total;
 }
 
 // Enregistre le feedback utilisateur (swipe) sur une reco.
 // Retourne true si la reco a ete trouvee et mise a jour, false sinon.
+// "added" (accepter la quete) met aussi le jeu dans la collection (issue #108),
+// dans la meme transaction : web et mobile en profitent sans second appel.
 export async function recordFeedback(
   userId: string,
   recoId: string,
   action: FeedbackBody["action"],
 ): Promise<boolean> {
-  const updated = await db
-    .update(recommendations)
-    .set({ feedback: action, feedbackAt: new Date() })
-    .where(and(eq(recommendations.id, recoId), eq(recommendations.userId, userId)))
-    .returning({ id: recommendations.id });
-  return updated.length > 0;
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(recommendations)
+      .set({ feedback: action, feedbackAt: new Date() })
+      .where(and(eq(recommendations.id, recoId), eq(recommendations.userId, userId)))
+      .returning({ gameId: recommendations.gameId });
+    if (!updated) return false;
+    if (action === "added") await addAcceptedGame(tx, userId, updated.gameId);
+    return true;
+  });
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// Met le jeu d'une quete acceptee dans la collection :
+// - deja present et visible (quelle que soit la plateforme) : rien a faire ;
+// - present mais ignore : on le reactive, statut et historique intacts ;
+// - absent : nouvelle ligne "a faire", sans plateforme ni service (ajout manuel).
+// La contrainte unique (user, jeu, plateforme) ne protege pas les lignes sans
+// plateforme (NULL distincts pour Postgres). Le verrou consultatif, pris par
+// couple user + jeu et relache au commit, serialise deux acceptations
+// simultanees (double clic, meme jeu propose dans deux buckets) : la seconde
+// attend la premiere et voit sa ligne.
+async function addAcceptedGame(tx: Tx, userId: string, gameId: string): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`collection:${userId}:${gameId}`}, 0))`,
+  );
+  const owned = await tx
+    .select({ id: userGames.id, excludedAt: userGames.excludedAt })
+    .from(userGames)
+    .where(and(eq(userGames.userId, userId), eq(userGames.gameId, gameId)))
+    .orderBy(sql`${userGames.excludedAt} desc nulls first`);
+  if (owned.length === 0) {
+    await tx.insert(userGames).values({ userId, gameId, status: "backlog" });
+    return;
+  }
+  const [first] = owned;
+  if (first.excludedAt === null) return;
+  // Toutes ignorees : on reactive la derniere ignoree.
+  await tx.update(userGames).set({ excludedAt: null }).where(eq(userGames.id, first.id));
 }
 
 // Refresh : passe les recos affichees (skip) sans les decider, puis renvoie le set
@@ -202,6 +227,7 @@ export async function refreshRecommendations(
   userId: string,
   skipIds: string[],
   limit: number,
+  maxPlaytime?: number,
 ): Promise<Awaited<ReturnType<typeof getGroupedRecommendations>>> {
   if (skipIds.length > 0) {
     await db
@@ -215,5 +241,5 @@ export async function refreshRecommendations(
         ),
       );
   }
-  return getGroupedRecommendations(userId, limit);
+  return getGroupedRecommendations(userId, limit, maxPlaytime);
 }

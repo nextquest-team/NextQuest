@@ -26,6 +26,7 @@ import {
   type IgdbSearchResultBase,
   type LocalPlatformRef,
 } from "./igdb.dto.js";
+import type { UpcomingQueryInput } from "./igdb.schemas.js";
 import { sharesGenreOrTheme, contentSimilarity, normalizeGameTitle, type GameForSimilarity } from "../../recommendations/similarity.js";
 
 // TTL : la liste "a venir" bouge peu (1h) ; le detail d'un jeu encore moins (24h).
@@ -173,20 +174,58 @@ export function defaultDiscoveryDeps(): DiscoveryDeps {
   };
 }
 
+const DAY_SECONDS = 86400;
+
+// Jour YYYY-MM-DD -> secondes Unix a minuit UTC.
+function dayToEpoch(day: string): number {
+  return Date.parse(`${day}T00:00:00Z`) / 1000;
+}
+
+// Morceau de cle de cache pour un filtre d'ids : trie pour que ?genre=31&genre=12
+// et ?genre=12&genre=31 partagent la meme entree.
+function idsKey(ids: number[] | undefined): string {
+  return ids && ids.length > 0 ? [...ids].sort((a, b) => a - b).join(",") : "";
+}
+
 export async function getUpcomingGames(
-  opts: UpcomingQuery,
+  opts: UpcomingQueryInput,
   clientId: string = process.env.TWITCH_CLIENT_ID ?? "",
   deps: DiscoveryDeps = defaultDiscoveryDeps(),
 ): Promise<UpcomingGameDTO[]> {
-  // v2 : la semantique du feed a change (jeux TBD inclus) -- versionner la cle
-  // invalide d'un coup les entrees v1 au deploiement, sans flush manuel.
-  const key = `igdb:upcoming:v2:${opts.sort}:${opts.limit}:${opts.offset}`;
+  const nowEpoch = Math.floor(deps.now().getTime() / 1000);
+  // Feed "a venir" : une periode commencee dans le passe part de maintenant.
+  // La fin est incluse cote API (to=2027-01-31 garde le 31), d'ou +1 jour exclu.
+  const fromEpoch = opts.from ? Math.max(nowEpoch, dayToEpoch(opts.from)) : undefined;
+  const toEpoch = opts.to ? dayToEpoch(opts.to) + DAY_SECONDS : undefined;
+
+  // v3 : les jeux portent leurs studios et editeurs (companies) -- versionner la
+  // cle invalide d'un coup les entrees v2 au deploiement, sans flush manuel.
+  // Les filtres font partie de la cle : un feed filtre ne doit jamais etre servi
+  // a une autre combinaison de filtres. La periode y entre telle que demandee
+  // (jours), pas en epoch, pour ne pas changer de cle a chaque seconde.
+  const filters = [
+    idsKey(opts.genre),
+    idsKey(opts.platform),
+    idsKey(opts.company),
+    opts.from ?? "",
+    opts.to ?? "",
+  ].join("|");
+  const key = `igdb:upcoming:v3:${opts.sort}:${opts.limit}:${opts.offset}${filters === "||||" ? "" : `:${filters}`}`;
   const cached = await deps.cache.get(key);
   if (cached) return JSON.parse(cached) as UpcomingGameDTO[];
 
   const token = await deps.getToken();
-  const nowEpoch = Math.floor(deps.now().getTime() / 1000);
-  const games = await deps.fetchUpcoming(opts, nowEpoch, token, clientId);
+  const query: UpcomingQuery = {
+    limit: opts.limit,
+    offset: opts.offset,
+    sort: opts.sort,
+    genreIds: opts.genre,
+    platformIds: opts.platform,
+    companyIds: opts.company,
+    fromEpoch,
+    toEpoch,
+  };
+  const games = await deps.fetchUpcoming(query, nowEpoch, token, clientId);
   const dto = games.map(toUpcomingGameDTO);
   await deps.cache.set(key, JSON.stringify(dto), "EX", UPCOMING_TTL);
   return dto;

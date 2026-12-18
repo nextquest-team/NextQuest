@@ -33,7 +33,7 @@ export async function recommendationsRoutes(app: FastifyInstance) {
         operationId: "listRecommendations",
         summary: "Lister les recommandations (groupe ou paginee par bucket)",
         description:
-          "Sans `bucket` : renvoie les recos groupees par bucket (library_unplayed, discovery, upcoming), limit par bucket. Avec `bucket` : renvoie une page paginee (items, total) de ce bucket.",
+          "Sans `bucket` : renvoie les recos groupees par bucket (library_unplayed, discovery, upcoming), limit par bucket. Avec `bucket` : renvoie une page paginee (items, total) de ce bucket. `maxPlaytime` (minutes) ne garde que les jeux dont la duree moyenne est connue et inferieure ou egale (jeux courts, REC-04).",
         security: [{ bearerAuth: [] }],
         querystring: listRecoQuerySchema,
         response: {
@@ -44,11 +44,11 @@ export async function recommendationsRoutes(app: FastifyInstance) {
     },
     async (request) => {
       const userId = userIdOf(request);
-      const { bucket, limit, offset } = request.query;
+      const { bucket, limit, offset, maxPlaytime } = request.query;
 
       // Si pas de bucket: reponse groupee (3 buckets, limit chacun)
       if (!bucket) {
-        return getGroupedRecommendations(userId, limit);
+        return getGroupedRecommendations(userId, limit, maxPlaytime);
       }
 
       // Si bucket specifie: reponse paginee
@@ -57,6 +57,7 @@ export async function recommendationsRoutes(app: FastifyInstance) {
         bucket,
         limit,
         offset,
+        maxPlaytime,
       });
 
       return { items, total, limit, offset };
@@ -111,6 +112,7 @@ export async function recommendationsRoutes(app: FastifyInstance) {
         userIdOf(request),
         request.body.skip,
         request.query.limit,
+        request.query.maxPlaytime,
       );
     },
   );

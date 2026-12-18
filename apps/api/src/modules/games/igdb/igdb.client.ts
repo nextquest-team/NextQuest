@@ -74,6 +74,15 @@ export interface IgdbUpcomingGame {
   hypes: number | null;
   genres: IgdbTaxon[];
   platforms: IgdbPlatform[];
+  companies: IgdbCompanyRole[];
+}
+
+// Societe impliquee dans un jeu, avec son role (un studio peut aussi editer).
+export interface IgdbCompanyRole {
+  igdbId: number;
+  name: string;
+  developer: boolean;
+  publisher: boolean;
 }
 
 // Detail riche d'un jeu (page fiche). Recupere en un seul appel IGDB grace a
@@ -103,10 +112,18 @@ export interface IgdbGameDetail {
   similarGames: IgdbSimilarGame[];
 }
 
+// Filtres de la timeline (TIM-02, TIM-03, TIM-05), en ids IGDB. Plusieurs ids
+// d'un meme filtre = "au moins un" ; les filtres se cumulent entre eux.
+// fromEpoch / toEpoch : periode en secondes Unix, fin exclue.
 export interface UpcomingQuery {
   limit: number;
   offset: number;
   sort: "hype" | "date";
+  genreIds?: number[];
+  platformIds?: number[];
+  companyIds?: number[];
+  fromEpoch?: number;
+  toEpoch?: number;
 }
 
 export function igdbImageUrl(imageId: string, size: string): string {
@@ -527,6 +544,9 @@ const UPCOMING_FIELDS = [
   "genres.slug",
   "platforms.name",
   "platforms.abbreviation",
+  "involved_companies.company.name",
+  "involved_companies.developer",
+  "involved_companies.publisher",
 ].join(",");
 
 interface RawUpcomingGame {
@@ -538,6 +558,27 @@ interface RawUpcomingGame {
   cover?: { image_id?: string };
   genres?: RawTaxon[];
   platforms?: RawPlatform[];
+  involved_companies?: Array<{
+    company?: { id: number; name: string };
+    developer?: boolean;
+    publisher?: boolean;
+  }>;
+}
+
+// Une implication sans societe (fiche IGDB incomplete) est ignoree.
+function mapCompanies(raw: RawUpcomingGame["involved_companies"]): IgdbCompanyRole[] {
+  return (raw ?? []).flatMap((ic) =>
+    ic.company
+      ? [
+          {
+            igdbId: ic.company.id,
+            name: ic.company.name,
+            developer: ic.developer ?? false,
+            publisher: ic.publisher ?? false,
+          },
+        ]
+      : [],
+  );
 }
 
 // Seuil de hype minimal pour qu'une fiche sans date (TBD, ex. The Witcher 4)
@@ -563,10 +604,35 @@ export async function fetchUpcoming(
   // des qu'ils depassent le seuil de hype et se classent naturellement avec
   // les jeux dates (IGDB Query Language : une comparaison sur champ null ne
   // matche jamais, d'ou la branche `= null` explicite).
-  const where =
-    opts.sort === "date"
-      ? `first_release_date > ${nowEpochSeconds}`
-      : `(first_release_date > ${nowEpochSeconds} | (first_release_date = null & hypes >= ${UPCOMING_TBD_MIN_HYPES}))`;
+  // Une periode demandee (TIM-03) remplace la borne "apres maintenant" et
+  // ecarte les jeux sans date, qui n'appartiennent a aucune periode. Le service
+  // a deja ramene le debut a maintenant au plus tot.
+  const hasPeriod = opts.fromEpoch !== undefined || opts.toEpoch !== undefined;
+  const conds: string[] = [];
+  if (hasPeriod) {
+    conds.push(
+      opts.fromEpoch !== undefined
+        ? `first_release_date >= ${opts.fromEpoch}`
+        : `first_release_date > ${nowEpochSeconds}`,
+    );
+    if (opts.toEpoch !== undefined) conds.push(`first_release_date < ${opts.toEpoch}`);
+  } else if (opts.sort === "date") {
+    conds.push(`first_release_date > ${nowEpochSeconds}`);
+  } else {
+    conds.push(
+      `(first_release_date > ${nowEpochSeconds} | (first_release_date = null & hypes >= ${UPCOMING_TBD_MIN_HYPES}))`,
+    );
+  }
+  // "(a,b)" en Apicalypse = le jeu a au moins une de ces valeurs. Les ids sont
+  // des entiers valides par Zod en amont : aucune chaine injectee ici.
+  const anyOf = (field: string, ids: number[] | undefined) => {
+    if (ids && ids.length > 0) conds.push(`${field} = (${ids.join(",")})`);
+  };
+  anyOf("genres", opts.genreIds);
+  anyOf("platforms", opts.platformIds);
+  // Studio ou editeur (TIM-05) : toute societe impliquee dans le jeu.
+  anyOf("involved_companies.company", opts.companyIds);
+  const where = conds.join(" & ");
   const body =
     `fields ${UPCOMING_FIELDS}; ` +
     `where ${where}; ` +
@@ -589,6 +655,7 @@ export async function fetchUpcoming(
     hypes: r.hypes ?? null,
     genres: mapTaxa(r.genres),
     platforms: mapPlatforms(r.platforms),
+    companies: mapCompanies(r.involved_companies),
   }));
 }
 

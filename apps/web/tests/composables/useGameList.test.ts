@@ -185,6 +185,39 @@ describe('useGameList', () => {
     })
   })
 
+  // STA-02 : avec deux statuts coches, la liste n'etait plus filtree du tout
+  // (le param n'etait envoye que pour un seul statut).
+  describe('filtre multi-statut', () => {
+    function collectionCalls() {
+      return authFetchMock.mock.calls.filter(([url]) => url === 'http://localhost:3000/api/collection')
+    }
+
+    it('envoie tous les statuts coches a la liste', async () => {
+      const { toggleStatus, applyFilters } = useGameList()
+      toggleStatus('playing')
+      toggleStatus('backlog')
+      authFetchMock.mockClear()
+      applyFilters()
+      await flushPromises()
+      const [, options] = collectionCalls().at(-1)!
+      expect(options.query.status).toEqual(['playing', 'backlog'])
+    })
+
+    it('recharge la liste quand un jeu passe a un statut hors des statuts coches', async () => {
+      const { games, toggleStatus, onStatusChange } = useGameList()
+      toggleStatus('playing')
+      toggleStatus('backlog')
+      games.value = [{
+        id: 'ug-1', gameId: 'g-1', title: 'Jeu A', coverUrl: null,
+        status: 'backlog', playtimeMinutes: null, platform: null,
+      }]
+      authFetchMock.mockClear()
+      authFetchMock.mockResolvedValue({ items: [], total: 0 })
+      await onStatusChange('ug-1', 'completed')
+      expect(collectionCalls()).toHaveLength(1)
+    })
+  })
+
   describe('fetchGames', () => {
     it('positionne gamesError à true si la requête échoue', async () => {
       authFetchMock.mockRejectedValue(new Error('network'))

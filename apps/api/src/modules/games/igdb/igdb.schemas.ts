@@ -1,13 +1,43 @@
 import { z } from "zod";
 import { upcomingGameDTOSchema, igdbSearchResultSchema } from "./igdb.dto.js";
 
+// Id IGDB repetable dans l'URL (?genre=12&genre=31). Fastify recompose les cles
+// repetees en tableau, une seule valeur arrive en string : on normalise toujours
+// vers un tableau d'entiers. Chaque combinaison d'ids ouvre sa propre cle de
+// cache et un appel IGDB : on borne la liste et on retire les doublons pour
+// qu'une requete gonflee ne contourne pas le cache.
+const MAX_FILTER_IDS = 20;
+const igdbIdsParam = z
+  .union([
+    z.coerce.number().int().positive(),
+    z.array(z.coerce.number().int().positive()).max(MAX_FILTER_IDS),
+  ])
+  .optional()
+  .transform((v) => (v === undefined ? undefined : [...new Set(Array.isArray(v) ? v : [v])]));
+
 // Feed "a venir". limit/offset arrivent en string dans l'URL (coerce). Tri par
 // hype (anticipation) par defaut ; "date" pour une timeline chronologique.
-export const upcomingQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(50).default(20),
-  offset: z.coerce.number().int().min(0).default(0),
-  sort: z.enum(["hype", "date"]).default("hype"),
-});
+// Filtres de la timeline, cumulables, passes dans la requete IGDB pour rester
+// justes avec la pagination :
+// - genre (TIM-02), platform (TIM-03), company (TIM-05, studio ou editeur) :
+//   ids IGDB, repetables, "au moins un" des ids donnes ;
+// - from / to (TIM-03) : periode de sortie en jours (YYYY-MM-DD, UTC, bornes
+//   incluses). Avec une periode, les jeux sans date annoncee sont exclus.
+export const upcomingQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    offset: z.coerce.number().int().min(0).default(0),
+    sort: z.enum(["hype", "date"]).default("hype"),
+    genre: igdbIdsParam,
+    platform: igdbIdsParam,
+    company: igdbIdsParam,
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, {
+    message: "La date de fin doit suivre la date de debut",
+    path: ["to"],
+  });
 
 // Detail d'un jeu par IGDB id (entier positif, coerce depuis le path).
 export const gameDetailParamsSchema = z.object({

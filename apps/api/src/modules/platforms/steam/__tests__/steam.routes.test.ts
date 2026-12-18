@@ -327,6 +327,9 @@ describe("POST /api/platforms/steam/import", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ imported: 1 });
+    // Aucun job ne cloturera l'etat pose avant l'enfilement : la route doit le
+    // clore elle-meme, sinon la modale du front tourne jusqu'a l'expiration.
+    expect((await readEnrichProgress(userId))?.status).toBe("done");
   });
 });
 

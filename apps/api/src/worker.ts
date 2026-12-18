@@ -8,6 +8,13 @@ const log = pino({
   transport: process.env.NODE_ENV === "production" ? undefined : { target: "pino-pretty" },
 });
 
+// Le worker integre a l'API est actif par defaut : le lancer en plus de ce
+// processus doublerait les workers (et la limite IGDB serait depassee).
+if (process.env.JOBS_INLINE_WORKER !== "false") {
+  log.warn(
+    "JOBS_INLINE_WORKER n'est pas a false : si l'API tourne aussi, deux workers consomment les jobs",
+  );
+}
 const handle = startWorkers(log);
 log.info("worker demarre");
 

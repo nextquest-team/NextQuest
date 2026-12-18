@@ -11,7 +11,7 @@ import {
 } from "./steam.service.js";
 import { getImportStatus } from "./import-status.service.js";
 import { enqueueIgdbEnrich } from "../../../lib/jobs/igdb-enrich.queue.js";
-import { markEnrichStart } from "../../games/igdb/enrich-progress.js";
+import { markEnrichDone, markEnrichStart } from "../../games/igdb/enrich-progress.js";
 import { requireAuth, userIdOf } from "../../../lib/guards.js";
 import { errorResponses } from "../../../lib/openapi.js";
 import {
@@ -222,13 +222,17 @@ export async function steamRoutes(app: FastifyInstance) {
       // On ecrit d'abord un etat "running" : la modale du front se ferme sur "done",
       // et un "done" laisse par un import precedent la fermerait avant le debut du job.
       // enrichGames reecrit ensuite le vrai run.
+      // markEnrichStart ne leve jamais (best-effort).
+      const placeholderRunId = await markEnrichStart(userId, []);
       try {
-        await markEnrichStart(userId, []);
         await enqueueIgdbEnrich(userId, { thenRecommend: true });
       } catch (err) {
         // L'import est deja ecrit : un Redis en panne ne doit pas le faire echouer.
-        // Le prochain declenchement rattrapera l'enrichissement.
+        // Le prochain declenchement rattrapera l'enrichissement. Aucun job ne
+        // cloturera l'etat "running" pose plus haut : on le clot nous-memes, sinon
+        // la modale du front tournerait jusqu'a l'expiration de la cle.
         request.log.error({ err }, "Enfilement de l'enrichissement post-import echoue");
+        await markEnrichDone(userId, placeholderRunId);
       }
 
       return reply.send({ imported });

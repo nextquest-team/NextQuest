@@ -45,8 +45,8 @@ app.setSerializerCompiler(serializerCompiler);
 
 registerErrorHandler(app);
 
-// Worker dans le processus de l'API : dev et recette simple uniquement. Ne pas
-// le combiner avec `pnpm worker`, sinon deux workers se partagent la limite IGDB.
+// Worker dans le processus de l'API (defaut). Avec un worker a part, mettre
+// JOBS_INLINE_WORKER=false, sinon deux workers se partagent la limite IGDB.
 let inlineWorker: WorkerHandle | null = null;
 app.addHook("onClose", async () => {
   await inlineWorker?.close();
@@ -92,7 +92,9 @@ async function start() {
   console.log(`API running on http://localhost:${port}`);
   console.log(`Docs on http://localhost:${port}/docs`);
 
-  if (process.env.JOBS_INLINE_WORKER === "true") {
+  // Par defaut le worker tourne dans l'API : sans lui, aucun job ne serait
+  // consomme. Un deploiement qui lance `start:worker` a part met la variable a false.
+  if (process.env.JOBS_INLINE_WORKER !== "false") {
     inlineWorker = startWorkers(app.log);
     app.log.info("worker de jobs demarre dans le processus de l'API");
   }

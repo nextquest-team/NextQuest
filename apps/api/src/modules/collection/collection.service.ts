@@ -360,9 +360,20 @@ async function fetchItem(
   );
 }
 
+// Le temps de jeu d'un jeu importe (service_id renseigne, ex. Steam) vient de la
+// plateforme et sera reecrit au prochain import : le CDC le veut en lecture seule.
+export class ImportedPlaytimeError extends Error {
+  constructor() {
+    super("Le temps de jeu d'un jeu importe est en lecture seule");
+    this.name = "ImportedPlaytimeError";
+  }
+}
+
 // Edite les champs hors statut. On n'ecrit que les champs explicitement fournis
 // (null = effacer la valeur, undefined = ne pas toucher au champ).
-// Renvoie null si le jeu n'appartient pas au user.
+// Renvoie null si le jeu n'appartient pas au user. Leve ImportedPlaytimeError si
+// on tente d'ecrire le temps de jeu d'un jeu importe : rien n'est alors ecrit,
+// meme les autres champs de la requete (tout ou rien).
 export async function updateCollectionItem(
   userId: string,
   userGameId: string,
@@ -375,12 +386,26 @@ export async function updateCollectionItem(
     set.playtimeMinutes = input.playtimeMinutes;
   if (input.isHidden !== undefined) set.isHidden = input.isHidden;
 
+  // La condition sur service_id vit dans le WHERE de l'UPDATE lui-meme : pas de
+  // fenetre entre une lecture et l'ecriture ou la ligne deviendrait importee.
+  const ownership = and(eq(userGames.id, userGameId), eq(userGames.userId, userId));
+  const writesPlaytime = input.playtimeMinutes !== undefined;
   const [updated] = await db
     .update(userGames)
     .set(set)
-    .where(and(eq(userGames.id, userGameId), eq(userGames.userId, userId)))
+    .where(writesPlaytime ? and(ownership, isNull(userGames.serviceId)) : ownership)
     .returning({ id: userGames.id });
-  if (!updated) return null;
+  if (!updated) {
+    if (!writesPlaytime) return null;
+    // Rien d'ecrit : soit le jeu n'est pas a lui (404), soit il est importe.
+    const [owned] = await db
+      .select({ id: userGames.id })
+      .from(userGames)
+      .where(ownership)
+      .limit(1);
+    if (owned) throw new ImportedPlaytimeError();
+    return null;
+  }
 
   return fetchItem(userId, userGameId);
 }

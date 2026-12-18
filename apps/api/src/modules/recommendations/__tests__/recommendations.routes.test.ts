@@ -1024,3 +1024,86 @@ describe("POST /api/recommendations/:id/feedback avec added", () => {
     ]);
   });
 });
+
+// REC-04 : jeux courts. maxPlaytime (minutes) ne garde que les jeux dont la
+// duree moyenne est connue et tient dans le temps disponible.
+describe("GET /api/recommendations avec maxPlaytime", () => {
+  async function seedDurations() {
+    const [u] = await db
+      .insert(users)
+      .values({ email: "court@test.com", username: "court", passwordHash: "x" })
+      .returning({ id: users.id });
+    const durations: Array<[string, number | null]> = [
+      ["Court", 90],
+      ["Pile", 120],
+      ["Long", 121],
+      ["Inconnu", null],
+    ];
+    for (const [title, avgPlaytime] of durations) {
+      const [g] = await db
+        .insert(games)
+        .values({ title, slug: `duree-${title.toLowerCase()}`, avgPlaytime })
+        .returning({ id: games.id });
+      await db.insert(recommendations).values({
+        userId: u.id,
+        gameId: g.id,
+        bucket: "discovery",
+        score: "0.5",
+        reason: { text: "x", factors: {} },
+      });
+    }
+    return { userId: u.id };
+  }
+
+  // Casses attrapees : filtre absent, borne exclue (< au lieu de <=), jeu sans
+  // duree presente comme court, total calcule sans le filtre.
+  it("ne garde que les durees connues inferieures ou egales au temps disponible", async () => {
+    const app = await buildApp();
+    const { userId } = await seedDurations();
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/recommendations?bucket=discovery&maxPlaytime=120",
+      headers: { authorization: `Bearer ${app.jwt.sign({ sub: userId })}` },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.total).toBe(2);
+    expect(
+      body.items
+        .map((i: { game: { title: string; avgPlaytimeMinutes: number | null } }) => [
+          i.game.title,
+          i.game.avgPlaytimeMinutes,
+        ])
+        .sort(),
+    ).toEqual([
+      ["Court", 90],
+      ["Pile", 120],
+    ]);
+  });
+
+  // Casse attrapee : le filtre oublie dans la reponse groupee (sans bucket).
+  it("filtre aussi la reponse groupee", async () => {
+    const app = await buildApp();
+    const { userId } = await seedDurations();
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/recommendations?maxPlaytime=100",
+      headers: { authorization: `Bearer ${app.jwt.sign({ sub: userId })}` },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().discovery.map((i: { game: { title: string } }) => i.game.title)).toEqual([
+      "Court",
+    ]);
+  });
+
+  it("400 si maxPlaytime n'est pas un nombre de minutes positif", async () => {
+    const app = await buildApp();
+    const { userId } = await seedDurations();
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/recommendations?maxPlaytime=0",
+      headers: { authorization: `Bearer ${app.jwt.sign({ sub: userId })}` },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+});

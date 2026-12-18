@@ -132,3 +132,11 @@ export const recommendationBucketEnum = pgEnum("recommendation_bucket_enum", [
   "discovery", // jeu sorti, non possede
   "upcoming", // jeu pas encore sorti
 ]);
+
+// Resultat de la derniere synchro d'un compte externe. Null cote colonne =
+// jamais synchronise ; reauth_required = jeton expire, le joueur doit relier.
+export const syncStatusEnum = pgEnum("sync_status_enum", [
+  "ok",
+  "error",
+  "reauth_required",
+]);

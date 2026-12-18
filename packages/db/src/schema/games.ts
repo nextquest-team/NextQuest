@@ -13,7 +13,7 @@ import {
   primaryKey,
 } from "drizzle-orm/pg-core";
 import { users } from "./users.js";
-import { platforms } from "./services.js";
+import { platforms, services } from "./services.js";
 import { genres, tags } from "./services.js";
 import {
   releaseStatusEnum,
@@ -91,6 +91,32 @@ export const gamePlatforms = pgTable(
       .references(() => platforms.id, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.gameId, t.platformId] })],
+);
+
+// Identifiant d'un jeu chez un service externe (PSN, Xbox...). Steam garde
+// games.steam_appid. Un identifiant = un seul jeu par service.
+export const gameExternalIds = pgTable(
+  "game_external_ids",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "restrict" }),
+    externalId: varchar("external_id", { length: 255 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique("game_external_ids_service_id_external_id_unique").on(
+      t.serviceId,
+      t.externalId,
+    ),
+    index("game_external_ids_game_id_idx").on(t.gameId),
+  ],
 );
 
 export const gameGenres = pgTable(

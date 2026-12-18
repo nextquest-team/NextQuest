@@ -54,6 +54,12 @@ Enum game_status_enum {
   abandoned
 }
 
+Enum sync_status_enum {
+  ok
+  error
+  reauth_required [note: 'Jeton expire ou revoque : le joueur doit relier son compte']
+}
+
 Enum friendship_status_enum {
   pending
   accepted
@@ -303,7 +309,10 @@ Table connected_services {
   refresh_token_encrypted text [note: 'Chiffre AES-256-GCM -- pas en clair en BDD']
   encryption_key_version int [default: 1, note: 'Version de la cle. Permet rotation sans re-chiffrement immediat']
   token_expires_at timestamptz
-  last_synced_at timestamptz
+  last_synced_at timestamptz [note: 'Derniere synchro REUSSIE : c"est la date affichee au joueur']
+  last_sync_status sync_status_enum [note: 'Resultat du dernier essai. NULL = jamais synchronise']
+  last_sync_error varchar(500) [note: 'Message lisible par le joueur, tronque a 500 caracteres. Jamais de trace technique ni de jeton']
+  last_sync_attempt_at timestamptz [note: 'Debut du dernier essai, reussi ou non. Sert de garde : un job perime n"ecrase pas le statut d"un essai plus recent']
   created_at timestamptz [default: `now()`]
   updated_at timestamptz
 
@@ -315,6 +324,22 @@ Table connected_services {
 // ============================================
 // 3. JEUX
 // ============================================
+
+// Role : identifiant d'un jeu chez un service externe (PSN, Xbox...) pour rapprocher
+// les bibliotheques importees du catalogue. Steam garde games.steam_appid.
+// Aucune donnee personnelle : rien a purger pour la suppression d'un utilisateur.
+Table game_external_ids {
+  id uuid [pk]
+  game_id uuid [ref: > games.id, not null, note: 'ON DELETE CASCADE : supprimer un jeu purge ses identifiants externes']
+  service_id uuid [ref: > services.id, not null, note: 'ON DELETE RESTRICT : un service reference ne se supprime pas (comme connected_services)']
+  external_id varchar(255) [not null, note: 'Identifiant du jeu chez le service (ex: identifiant de titre PSN)']
+  created_at timestamptz [default: `now()`]
+
+  indexes {
+    (service_id, external_id) [unique, note: 'Un identifiant externe designe un seul jeu ; sert aussi de cle de recherche a l"import']
+    game_id [note: 'Retrouver les identifiants d"un jeu ; la suppression en cascade d"un jeu s"appuie dessus']
+  }
+}
 
 // Note architecture : developer et publisher sont volontairement denormalises (varchar)
 // car les donnees proviennent d'IGDB/RAWG et aucune feature "parcourir par studio" n'est prevue au MVP.
@@ -429,6 +454,8 @@ Table user_games {
   completed_at date
   excluded_at timestamptz [note: 'Jeu "ignore" par l"user : retire de la vue bibliotheque sans perdre statut/notes/historique. Non-null = ignore depuis cette date. Un reimport (Steam...) ne le reactive jamais tout seul (onConflictDoUpdate exclut ce champ) -- seul un ajout explicite ou la route restore le remet a NULL.']
   created_at timestamptz [default: `now()`]
+  achievements_synced_at timestamptz [note: 'NULL = succes pas encore synchronises. Non-null = synchronises, meme a 0 ligne external_achievements (le jeu n"a alors aucun succes sur la plateforme)']
+  achievements_sync_marker varchar(64) [note: 'Marqueur de progression de la plateforme lors de la derniere synchro des succes (Steam : temps de jeu total ; PSN : date de derniere mise a jour). Un jeu est resynchronise quand le marqueur courant differe']
   updated_at timestamptz
 
   indexes {
@@ -476,6 +503,9 @@ Table user_followed_games {
 // 5. ACHIEVEMENTS & BADGES
 // ============================================
 
+// Role : succes et trophees d'un jeu de la collection, importes depuis Steam, PSN, Xbox.
+// ON DELETE CASCADE sur user_game_id : les succes n'ont de sens que rattaches a la ligne de collection.
+// Delier un compte ne supprime ni les jeux importes ni leurs succes (historique du joueur).
 Table external_achievements {
   id uuid [pk]
   user_game_id uuid [ref: > user_games.id, not null]
@@ -483,7 +513,8 @@ Table external_achievements {
   name varchar(255) [not null]
   description text
   icon_url varchar(2048)
-  unlocked_at timestamptz
+  unlocked boolean [not null, default: false, note: 'Fait foi. Steam peut renvoyer un succes obtenu sans date (unlocktime=0). Monotone : un succes debloque ne se reverrouille jamais']
+  unlocked_at timestamptz [note: 'Date facultative, meme si unlocked = true']
   rarity decimal(5,2) [note: 'Pourcentage 0.00-100.00. CHECK (rarity >= 0 AND rarity <= 100)']
 
   indexes {
@@ -782,6 +813,7 @@ Table reports {
 // -- SUPPRESSION D'UN JEU --
 //   user_games.game_id            -> CASCADE
 //   game_platforms.game_id        -> CASCADE
+//   game_external_ids.game_id     -> CASCADE
 //   game_genres.game_id           -> CASCADE
 //   game_tags.game_id             -> CASCADE
 //   game_updates.game_id          -> CASCADE
@@ -798,6 +830,7 @@ Table reports {
 //
 // -- REFERENTIELS (protections) --
 //   connected_services.service_id -> RESTRICT
+//   game_external_ids.service_id  -> RESTRICT
 //   user_games.platform_id        -> RESTRICT
 //   user_games.service_id          -> SET NULL
 //   service_platforms.*            -> CASCADE

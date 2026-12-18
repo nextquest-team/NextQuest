@@ -72,7 +72,7 @@ describe("importLibrary", () => {
       silent,
     );
 
-    expect(res).toEqual({ imported: 1, skipped: 0 });
+    expect(res).toMatchObject({ imported: 1, skipped: 0 });
     const rows = await db.select().from(userGames).where(eq(userGames.userId, userId));
     expect(rows).toHaveLength(1);
     expect(rows[0].playtimeMinutes).toBe(20);
@@ -89,7 +89,7 @@ describe("importLibrary", () => {
       silent,
     );
 
-    expect(res).toEqual({ imported: 2, skipped: 0 });
+    expect(res).toMatchObject({ imported: 2, skipped: 0 });
     expect(await db.select().from(games).where(eq(games.steamAppid, 570))).toHaveLength(1);
     const rows = await db.select().from(userGames).where(eq(userGames.userId, userId));
     expect(rows.map((r) => r.playtimeMinutes).sort()).toEqual([10, 20]);
@@ -106,7 +106,7 @@ describe("importLibrary", () => {
       { warn },
     );
 
-    expect(res).toEqual({ imported: 1, skipped: 1 });
+    expect(res).toMatchObject({ imported: 1, skipped: 1 });
     const rows = await db.select().from(userGames).where(eq(userGames.userId, userId));
     expect(rows).toHaveLength(1);
     expect(warn).toHaveBeenCalledOnce();

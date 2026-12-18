@@ -2,9 +2,21 @@ import { db, services, platforms, userGames } from "@nextquest/db";
 import { eq, inArray, sql } from "drizzle-orm";
 import type { ExternalGame, PlatformAdapter } from "./platform-adapter.js";
 
+// Ligne user_games touchee par l'import, avec le marqueur de progression de la
+// plateforme : sert a choisir les jeux dont les succes sont a synchroniser.
+export interface ImportedEntry {
+  userGameId: string;
+  externalId: string;
+  platformCode: string;
+  progressMarker: string | null;
+}
+
 export interface ImportResult {
   imported: number;
   skipped: number;
+  // Lignes user_games reellement creees (un reimport ne compte pas).
+  added: number;
+  entries: ImportedEntry[];
 }
 
 type WarnLog = { warn: (obj: object, msg: string) => void };
@@ -22,7 +34,9 @@ export async function importLibrary(
   gamesToImport: ExternalGame[],
   log: WarnLog = console,
 ): Promise<ImportResult> {
-  if (gamesToImport.length === 0) return { imported: 0, skipped: 0 };
+  if (gamesToImport.length === 0) {
+    return { imported: 0, skipped: 0, added: 0, entries: [] };
+  }
 
   // Un meme jeu deux fois dans un INSERT ... ON CONFLICT leve une erreur
   // Postgres ("cannot affect row a second time"). On dedoublonne par
@@ -67,10 +81,12 @@ export async function importLibrary(
       "Jeux ignores a l'import : plateforme inconnue",
     );
   }
-  if (known.length === 0) return { imported: 0, skipped };
+  if (known.length === 0) {
+    return { imported: 0, skipped, added: 0, entries: [] };
+  }
 
   // Transaction : un import est tout-ou-rien, jamais a moitie ecrit.
-  const imported = await db.transaction(async (tx) => {
+  const { added, entries } = await db.transaction(async (tx) => {
     // Un meme jeu possede sur deux plateformes (PS4 et PS5) n'est qu'une
     // ligne de games : on ne le passe qu'une fois a l'adaptateur, sinon
     // l'INSERT ... ON CONFLICT toucherait deux fois la meme ligne.
@@ -79,7 +95,7 @@ export async function importLibrary(
     ];
     const gameIdByExternalId = await adapter.upsertGames(tx, oneByExternalId);
 
-    await tx
+    const rows = await tx
       .insert(userGames)
       .values(
         known.map((g) => ({
@@ -102,12 +118,40 @@ export async function importLibrary(
           // COALESCE : une plateforme qui ne donne pas le temps de jeu (null)
           // ne doit pas effacer une valeur deja connue.
           playtimeMinutes: sql`COALESCE(excluded.${sql.raw(userGames.playtimeMinutes.name)}, ${userGames.playtimeMinutes})`,
+          // Une ligne ajoutee a la main (service_id nul) est rattachee au service
+          // a l'import ; une ligne deja rattachee garde son service.
+          serviceId: sql`COALESCE(${userGames.serviceId}, excluded.${sql.raw(userGames.serviceId.name)})`,
           updatedAt: new Date(),
         },
+      })
+      // xmax = 0 : la ligne vient d'etre inseree (et non mise a jour par le conflit).
+      .returning({
+        id: userGames.id,
+        gameId: userGames.gameId,
+        platformId: userGames.platformId,
+        inserted: sql<boolean>`(xmax = 0)`,
       });
 
-    return known.length;
+    // RETURNING ne garantit pas l'ordre : on rattache par (jeu, plateforme).
+    const sourceByKey = new Map(
+      known.map((g) => [
+        `${gameIdByExternalId.get(g.externalId)}:${platformIdByCode.get(g.platformCode)}`,
+        g,
+      ]),
+    );
+    const entries: ImportedEntry[] = [];
+    for (const row of rows) {
+      const g = sourceByKey.get(`${row.gameId}:${row.platformId}`);
+      if (!g) continue;
+      entries.push({
+        userGameId: row.id,
+        externalId: g.externalId,
+        platformCode: g.platformCode,
+        progressMarker: g.progressMarker ?? null,
+      });
+    }
+    return { added: rows.filter((r) => r.inserted).length, entries };
   });
 
-  return { imported, skipped };
+  return { imported: known.length, skipped, added, entries };
 }

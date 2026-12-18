@@ -6,6 +6,7 @@ import {
   timestamp,
   jsonb,
   numeric,
+  boolean,
   unique,
   primaryKey,
 } from "drizzle-orm/pg-core";
@@ -24,6 +25,8 @@ export const externalAchievements = pgTable(
     name: varchar("name", { length: 255 }).notNull(),
     description: text("description"),
     iconUrl: varchar("icon_url", { length: 2048 }),
+    // Fait foi : Steam peut renvoyer achieved=1 avec unlocktime=0 (date inconnue).
+    unlocked: boolean("unlocked").notNull().default(false),
     unlockedAt: timestamp("unlocked_at", { withTimezone: true }),
     rarity: numeric("rarity", { precision: 5, scale: 2 }),
   },

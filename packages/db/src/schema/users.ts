@@ -15,6 +15,7 @@ import {
   userRoleEnum,
   visibilityEnum,
   verificationTokenTypeEnum,
+  syncStatusEnum,
 } from "./enums.js";
 import { services } from "./services.js";
 
@@ -166,7 +167,15 @@ export const connectedServices = pgTable(
       .notNull()
       .default(1),
     tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
+    // Derniere synchro REUSSIE : c'est la date affichee au joueur.
     lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+    // Null = jamais synchronise.
+    lastSyncStatus: syncStatusEnum("last_sync_status"),
+    // Message lisible par le joueur, tronque a 500 : jamais de trace technique ni de jeton.
+    lastSyncError: varchar("last_sync_error", { length: 500 }),
+    // Debut du dernier essai (reussi ou non) ; sert aussi de garde pour qu'un job
+    // perime n'ecrase pas le statut d'un essai plus recent.
+    lastSyncAttemptAt: timestamp("last_sync_attempt_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

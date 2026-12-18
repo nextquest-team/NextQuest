@@ -2,6 +2,7 @@ import {
   pgTable,
   uuid,
   text,
+  varchar,
   integer,
   boolean,
   timestamp,
@@ -46,6 +47,15 @@ export const userGames = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // Null = succes pas encore synchronises ; non-null = synchronises (meme a 0 ligne :
+    // le jeu n'a alors aucun succes sur la plateforme).
+    achievementsSyncedAt: timestamp("achievements_synced_at", {
+      withTimezone: true,
+    }),
+    // Marqueur de progression de la plateforme au moment de la derniere synchro des
+    // succes (Steam : temps de jeu total ; PSN : date de derniere mise a jour).
+    // Un jeu est a resynchroniser quand le marqueur courant differe de celui-ci.
+    achievementsSyncMarker: varchar("achievements_sync_marker", { length: 64 }),
     updatedAt: timestamp("updated_at", { withTimezone: true }),
   },
   (t) => [

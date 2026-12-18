@@ -102,3 +102,34 @@ describe("follow routes", () => {
     expect(res.statusCode).toBe(400);
   });
 });
+
+// Casse attrapee : limite declaree sous une forme que @fastify/rate-limit
+// n'applique pas (preHandler app.rateLimit()), ou plafond mal regle. Seul le
+// plafond global de 300/min jouerait alors, et un script pourrait marteler
+// IGDB via l'hydratation du follow.
+describe("follow routes — rate limit dedie (60/min)", () => {
+  it.each([
+    ["POST", `/api/games/${TEST_IGDB_ID}/follow`, 201],
+    ["DELETE", `/api/games/${TEST_IGDB_ID}/follow`, 204],
+    ["GET", "/api/games/followed", 200],
+  ] as const)("%s %s : 60 passent, la 61e renvoie 429", async (method, url, okStatus) => {
+    const app = await buildApp();
+    const userId = await seedUser();
+    await seedGameInCatalog();
+    const token = app.jwt.sign({ sub: userId, role: "user" }, { expiresIn: "5m" });
+    const remoteAddress = `10.43.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+
+    const statuses: number[] = [];
+    for (let i = 0; i < 61; i++) {
+      const res = await app.inject({
+        method,
+        url,
+        headers: { authorization: `Bearer ${token}` },
+        remoteAddress,
+      });
+      statuses.push(res.statusCode);
+    }
+    expect(statuses.slice(0, 60).every((s) => s === okStatus)).toBe(true);
+    expect(statuses[60]).toBe(429);
+  });
+});

@@ -38,6 +38,7 @@ export const userDTOSchema = z
       .enum(["private", "friends_only", "public"])
       .describe("Visibilite du profil"),
     emailVerified: z.boolean().describe("Adresse email verifiee"),
+    hasPassword: z.boolean().describe("Le compte a un mot de passe (faux pour un compte OAuth seul)"),
     onboardingCompleted: z.boolean().describe("Tour d'onboarding termine"),
     createdAt: z.string().describe("Date de creation du compte (ISO 8601)"),
   })
@@ -62,6 +63,7 @@ export function toUserDTO(user: UserRow): UserDTO {
     locale: user.locale,
     visibility: user.visibility,
     emailVerified: user.emailVerified,
+    hasPassword: user.passwordHash !== null,
     onboardingCompleted: user.onboardingCompleted,
     createdAt: user.createdAt.toISOString(),
   };

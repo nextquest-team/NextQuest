@@ -1,11 +1,18 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { z } from "zod";
 import { db, users } from "@nextquest/db";
 import { eq } from "drizzle-orm";
 import {
   registerSchema,
   loginSchema,
   restoreSchema,
+  verifyEmailSchema,
+  emailRequestSchema,
+  resetPasswordSchema,
+  emailVerifiedResultSchema,
+  acceptedSchema,
+  invalidTokenSchema,
   authTokensSchema,
   pendingDeletionSchema,
   RESTORE_TOKEN_PURPOSE,
@@ -13,16 +20,26 @@ import {
 import { signAccessToken } from "../../lib/access-token.js";
 import { requireAuth } from "../../lib/guards.js";
 import { userDTOSchema } from "../users/users.dto.js";
-import { errorResponses, noContentSchema } from "../../lib/openapi.js";
+import { errorResponses, noContentSchema, validationErrorSchema } from "../../lib/openapi.js";
 import {
   createUser,
   verifyCredentials,
   createSession,
   rotateRefreshToken,
   revokeSession,
-  revokeAllSessions,
+  revokeAllUserSessions,
   getUserById,
+  toAuthUser,
 } from "./auth.service.js";
+import {
+  sendVerificationEmail,
+  requestEmailVerification,
+  requestPasswordReset,
+  verifyEmailWithToken,
+  resetPasswordWithToken,
+} from "./account-tokens.service.js";
+import { runInBackground } from "../../lib/background.js";
+import { revokeAccessTokensBefore } from "../../lib/session-revocation.js";
 import {
   verifyPendingDeletionCredentials,
   purgeAfterOf,
@@ -78,6 +95,9 @@ export async function authRoutes(app: FastifyInstance) {
       app.log.error(err);
       throw err;
     }
+    // Email de verification apres la reponse : l'inscription ne depend pas du serveur SMTP.
+    runInBackground("auth.verify-email", () => sendVerificationEmail(user), app.log);
+
     // device_name = surnom court (varchar 100), pas l'UA brut. On laisse vide
     // tant qu'on n'a pas d'UI pour que le user nomme son appareil. L'UA complet
     // est stocke dans user_agent (text, taille libre).
@@ -103,9 +123,9 @@ export async function authRoutes(app: FastifyInstance) {
   r.post("/auth/login", {
     // Anti brute-force IP-based, en complement du verrouillage compte
     // (5 echecs / 15 min) gere dans verifyCredentials. 10 / min par IP.
-    // Forme preHandler explicite (et non config.rateLimit) pour que les
-    // analyseurs statiques type CodeQL reconnaissent le middleware.
-    preHandler: app.rateLimit({ max: 10, timeWindow: "1 minute" }),
+    // config.rateLimit et non preHandler: app.rateLimit() : avec le plugin
+    // enregistre en global, la forme preHandler est ignoree et ne limitait rien.
+    config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
     schema: {
       tags: ["Auth"],
       operationId: "login",
@@ -122,8 +142,8 @@ export async function authRoutes(app: FastifyInstance) {
   }, async (request, reply) => {
     const input = request.body;
 
-    const user = await verifyCredentials(input.email, input.password);
-    if (!user) {
+    const verified = await verifyCredentials(input.email, input.password);
+    if (!verified) {
       // Compte en grace de suppression ? On ne le revele QUE si le mot de
       // passe est correct (sinon reponse identique a un compte inexistant).
       // La verification porte la meme mecanique anti-brute-force que les
@@ -144,13 +164,16 @@ export async function authRoutes(app: FastifyInstance) {
       return reply.code(401).send({ error: "Email ou mot de passe incorrect" });
     }
 
+    const { passwordHash, ...user } = verified;
     // Voir commentaire identique dans /auth/register sur le choix d'undefined
-    // pour deviceName.
+    // pour deviceName. L'empreinte verifiee est recontrolee sous verrou : un
+    // mot de passe reinitialise entre-temps ne donne pas de session.
     const refreshToken = await createSession(
       user.id,
       undefined,
       request.ip,
       request.headers["user-agent"],
+      { expectedPasswordHash: passwordHash },
     );
 
     const accessToken = signAccessToken(app, { id: user.id, role: user.role });
@@ -204,18 +227,8 @@ export async function authRoutes(app: FastifyInstance) {
       // Meme forme que le login (authUserSchema) : sous-ensemble du profil,
       // pas le UserDTO complet renvoye par getUserById. On requete les memes
       // colonnes que rotateRefreshToken pour ne pas dupliquer un mapping.
-      const [user] = await db
-        .select({
-          id: users.id,
-          email: users.email,
-          username: users.username,
-          displayName: users.displayName,
-          locale: users.locale,
-          role: users.role,
-        })
-        .from(users)
-        .where(eq(users.id, claims.sub))
-        .limit(1);
+      const [row] = await db.select().from(users).where(eq(users.id, claims.sub)).limit(1);
+      const user = row ? toAuthUser(row) : undefined;
       if (!user) {
         return reply.code(410).send({ error: "Grace expiree ou compte deja restaure" });
       }
@@ -316,7 +329,13 @@ export async function authRoutes(app: FastifyInstance) {
     },
     async (request, reply) => {
       const userId = (request.user as any).sub;
-      await revokeAllSessions(userId);
+      // users FOR UPDATE d'abord (ordre des verrous), pour que les creations de
+      // session concurrentes attendent la fin de la revocation.
+      await db.transaction(async (tx) => {
+        await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+        await revokeAllUserSessions(tx, userId);
+      });
+      await revokeAccessTokensBefore(userId, Date.now(), request.log);
 
       reply.clearCookie(REFRESH_COOKIE, { path: "/api/auth" });
       return reply.code(204).send();
@@ -354,4 +373,103 @@ export async function authRoutes(app: FastifyInstance) {
       return reply.send(user);
     },
   );
+
+  // Limites par IP en config.rateLimit et non en preHandler app.rateLimit : le
+  // plugin est enregistre en mode global, et un hook de route est alors ignore
+  // quand le hook global est deja passe (rateLimitRan). Le preHandler de
+  // /auth/login n'impose donc, en pratique, que la limite globale.
+  const NEUTRAL_MESSAGE = {
+    message: "Si cette adresse correspond a un compte, un email vient d'etre envoye.",
+  };
+
+  // Validation de l'adresse par le lien recu a l'inscription. Le web n'appelle
+  // cette route qu'apres un clic sur un bouton : un simple GET du lien (scanner
+  // de liens, apercu) ne consomme rien.
+  r.post("/auth/verify-email", {
+    config: { rateLimit: { max: 20, timeWindow: "15 minutes" } },
+    schema: {
+      tags: ["Auth"],
+      operationId: "verifyEmail",
+      summary: "Valider son adresse email",
+      description:
+        "Consomme le jeton recu par email (usage unique, valable 24 h) et marque l'adresse comme validee. Jeton inconnu, expire, deja utilise, d'un autre type ou compte en suppression : meme reponse 400.",
+      body: verifyEmailSchema,
+      response: {
+        200: emailVerifiedResultSchema,
+        400: invalidTokenSchema,
+        ...errorResponses(429),
+      },
+    },
+  }, async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const ok = await verifyEmailWithToken(request.body.token);
+    if (!ok) return reply.code(400).send({ error: "invalidOrExpiredToken" as const });
+    return reply.send({ emailVerified: true as const });
+  });
+
+  // Public : un lien expire s'ouvre souvent deconnecte. Reponse 202 identique
+  // dans tous les cas (anti-enumeration) ; le travail part en arriere-plan.
+  r.post("/auth/verify-email/resend", {
+    config: { rateLimit: { max: 5, timeWindow: "15 minutes" } },
+    schema: {
+      tags: ["Auth"],
+      operationId: "resendVerificationEmail",
+      summary: "Renvoyer l'email de validation",
+      description:
+        "Repond toujours 202 avec le meme message, que l'adresse existe ou non, soit deja validee ou non. Au plus 3 emails par adresse et par heure (au-dela, rien n'est envoye, sans changer la reponse). Un nouvel email invalide le precedent lien.",
+      body: emailRequestSchema,
+      response: {
+        202: acceptedSchema,
+        ...errorResponses(400, 429),
+      },
+    },
+  }, async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const { email } = request.body;
+    runInBackground("auth.verify-email.resend", () => requestEmailVerification(email, app.log), app.log);
+    return reply.code(202).send(NEUTRAL_MESSAGE);
+  });
+
+  r.post("/auth/forgot-password", {
+    config: { rateLimit: { max: 5, timeWindow: "15 minutes" } },
+    schema: {
+      tags: ["Auth"],
+      operationId: "forgotPassword",
+      summary: "Demander la reinitialisation du mot de passe",
+      description:
+        "Repond toujours 202 avec le meme message, que l'adresse existe ou non. Au plus 3 emails par adresse et par heure (au-dela, rien n'est envoye, sans changer la reponse). Le lien est valable 30 minutes, a usage unique ; une nouvelle demande invalide le lien precedent.",
+      body: emailRequestSchema,
+      response: {
+        202: acceptedSchema,
+        ...errorResponses(400, 429),
+      },
+    },
+  }, async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const { email } = request.body;
+    runInBackground("auth.forgot-password", () => requestPasswordReset(email, app.log), app.log);
+    return reply.code(202).send(NEUTRAL_MESSAGE);
+  });
+
+  r.post("/auth/reset-password", {
+    config: { rateLimit: { max: 10, timeWindow: "15 minutes" } },
+    schema: {
+      tags: ["Auth"],
+      operationId: "resetPassword",
+      summary: "Choisir un nouveau mot de passe",
+      description:
+        "Consomme le jeton recu par email et remplace le mot de passe. Toutes les sessions et tous les jetons d'acces existants sont revoques, le verrouillage du compte est leve, aucune connexion n'est ouverte. Un compte OAuth sans mot de passe en cree un ainsi. Jeton inconnu, expire ou deja utilise : 400 invalidOrExpiredToken.",
+      body: resetPasswordSchema,
+      response: {
+        204: noContentSchema,
+        400: z.union([invalidTokenSchema, validationErrorSchema]),
+        ...errorResponses(429),
+      },
+    },
+  }, async (request, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const ok = await resetPasswordWithToken(request.body.token, request.body.password, request.log);
+    if (!ok) return reply.code(400).send({ error: "invalidOrExpiredToken" as const });
+    return reply.code(204).send(null);
+  });
 }

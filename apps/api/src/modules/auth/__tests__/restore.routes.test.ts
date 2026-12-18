@@ -11,6 +11,7 @@ import { registerSwagger } from "../../../plugins/swagger.js";
 import { authRoutes } from "../auth.routes.js";
 import { softDeleteAccount } from "../../users/account-deletion.service.js";
 import { RESTORE_TOKEN_PURPOSE } from "../auth.schemas.js";
+import { signAccessToken } from "../../../lib/access-token.js";
 
 async function buildApp() {
   const app = Fastify();
@@ -99,7 +100,7 @@ describe("POST /api/auth/restore", () => {
     await softDeleteAccount(user.id);
 
     // Un access token normal (sub + role, pas de purpose) ne doit jamais suffire
-    const accessToken = app.jwt.sign({ sub: user.id, role: "user" }, { expiresIn: "15m" });
+    const accessToken = signAccessToken(app, { id: user.id, role: "user" });
 
     const res = await app.inject({
       method: "POST",

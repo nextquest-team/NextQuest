@@ -15,6 +15,7 @@ import {
 import * as collectionService from "../collection.service.js";
 import { enrichGames, type IgdbDeps } from "../../games/igdb/igdb.service.js";
 import type { IgdbGame } from "../../games/igdb/igdb.client.js";
+import { signAccessToken } from "../../../lib/access-token.js";
 
 async function cleanup() {
   await db.delete(userGames);
@@ -350,7 +351,7 @@ describe("POST /api/collection/from-igdb", () => {
       ok: true,
       item: fakeItem,
     } as never);
-    const token = app.jwt.sign({ sub: "u" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/collection/from-igdb",
@@ -367,7 +368,7 @@ describe("POST /api/collection/from-igdb", () => {
       ok: false,
       reason: "igdb_not_found",
     });
-    const token = app.jwt.sign({ sub: "u" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/collection/from-igdb",
@@ -383,7 +384,7 @@ describe("POST /api/collection/from-igdb", () => {
       ok: false,
       reason: "conflict",
     });
-    const token = app.jwt.sign({ sub: "u" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/collection/from-igdb",
@@ -399,7 +400,7 @@ describe("POST /api/collection/from-igdb", () => {
       ok: false,
       reason: "platform_not_found",
     });
-    const token = app.jwt.sign({ sub: "u" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/collection/from-igdb",
@@ -411,7 +412,7 @@ describe("POST /api/collection/from-igdb", () => {
 
   it("400 si igdbId manquant", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/collection/from-igdb",

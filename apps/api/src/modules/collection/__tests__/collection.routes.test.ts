@@ -8,6 +8,7 @@ import { registerErrorHandler } from "../../../lib/error-handler.js";
 import { registerSwagger } from "../../../plugins/swagger.js";
 import { collectionRoutes } from "../collection.routes.js";
 import type { GameStatus } from "../collection.schemas.js";
+import { signAccessToken } from "../../../lib/access-token.js";
 
 async function buildApp() {
   const app = Fastify();
@@ -64,7 +65,7 @@ describe("PATCH /api/collection/:userGameId/status", () => {
   it("renvoie 400 sur un statut hors MVP (wishlist)", async () => {
     const app = await buildApp();
     const { userId, userGameId } = await seedUserGame();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "PATCH",
       url: `/api/collection/${userGameId}/status`,
@@ -81,7 +82,7 @@ describe("PATCH /api/collection/:userGameId/status", () => {
       .insert(users)
       .values({ email: "other@test.com", username: "other", passwordHash: "x" })
       .returning({ id: users.id });
-    const token = app.jwt.sign({ sub: other.id });
+    const token = signAccessToken(app, { id: other.id, role: "user" });
     const res = await app.inject({
       method: "PATCH",
       url: `/api/collection/${userGameId}/status`,
@@ -94,7 +95,7 @@ describe("PATCH /api/collection/:userGameId/status", () => {
   it("renvoie 200 et passe le jeu en playing avec started_at renseigne", async () => {
     const app = await buildApp();
     const { userId, userGameId } = await seedUserGame("backlog");
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "PATCH",
       url: `/api/collection/${userGameId}/status`,
@@ -110,7 +111,7 @@ describe("PATCH /api/collection/:userGameId/status", () => {
   it("renvoie 400 sur un body vide", async () => {
     const app = await buildApp();
     const { userId, userGameId } = await seedUserGame();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "PATCH",
       url: `/api/collection/${userGameId}/status`,
@@ -123,7 +124,7 @@ describe("PATCH /api/collection/:userGameId/status", () => {
   it("renvoie 400 sur un userGameId non-uuid", async () => {
     const app = await buildApp();
     const { userId } = await seedUserGame();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "PATCH",
       url: `/api/collection/not-a-uuid/status`,
@@ -136,7 +137,7 @@ describe("PATCH /api/collection/:userGameId/status", () => {
   it("renvoie 200 (no-op) si le statut est inchange", async () => {
     const app = await buildApp();
     const { userId, userGameId } = await seedUserGame("playing");
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "PATCH",
       url: `/api/collection/${userGameId}/status`,
@@ -167,7 +168,7 @@ describe("GET /api/collection", () => {
   it("200 et renvoie items + total + limit + offset", async () => {
     const app = await buildApp();
     const { userId } = await seedUserGame("playing");
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/collection",
@@ -182,7 +183,7 @@ describe("GET /api/collection", () => {
   it("400 si limit > 100", async () => {
     const app = await buildApp();
     const { userId } = await seedUserGame();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/collection?limit=999",
@@ -200,7 +201,7 @@ describe("GET /api/collection/:userGameId", () => {
       .insert(users)
       .values({ email: "o2@test.com", username: "o2", passwordHash: "x" })
       .returning({ id: users.id });
-    const token = app.jwt.sign({ sub: other.id });
+    const token = signAccessToken(app, { id: other.id, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: `/api/collection/${userGameId}`,
@@ -211,7 +212,7 @@ describe("GET /api/collection/:userGameId", () => {
   it("200 et renvoie le detail du jeu possede", async () => {
     const app = await buildApp();
     const { userId, userGameId } = await seedUserGame();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: `/api/collection/${userGameId}`,
@@ -226,7 +227,7 @@ describe("PATCH /api/collection/:userGameId", () => {
   it("400 sur body vide", async () => {
     const app = await buildApp();
     const { userId, userGameId } = await seedUserGame();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "PATCH",
       url: `/api/collection/${userGameId}`,
@@ -238,7 +239,7 @@ describe("PATCH /api/collection/:userGameId", () => {
   it("200 met a jour la note", async () => {
     const app = await buildApp();
     const { userId, userGameId } = await seedUserGame();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "PATCH",
       url: `/api/collection/${userGameId}`,
@@ -254,7 +255,7 @@ describe("DELETE /api/collection/:userGameId", () => {
   it("204 et supprime", async () => {
     const app = await buildApp();
     const { userId, userGameId } = await seedUserGame();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "DELETE",
       url: `/api/collection/${userGameId}`,
@@ -269,7 +270,7 @@ describe("DELETE /api/collection/:userGameId", () => {
       .insert(users)
       .values({ email: "o3@test.com", username: "o3", passwordHash: "x" })
       .returning({ id: users.id });
-    const token = app.jwt.sign({ sub: other.id });
+    const token = signAccessToken(app, { id: other.id, role: "user" });
     const res = await app.inject({
       method: "DELETE",
       url: `/api/collection/${userGameId}`,
@@ -287,7 +288,7 @@ describe("POST /api/collection", () => {
       .insert(games)
       .values({ title: "Add Me", slug: "add-me-1" })
       .returning({ id: games.id });
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/collection",
@@ -299,7 +300,7 @@ describe("POST /api/collection", () => {
   it("404 si le jeu n'existe pas", async () => {
     const app = await buildApp();
     const { userId } = await seedUserGame();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/collection",
@@ -315,7 +316,7 @@ describe("POST /api/collection", () => {
       .insert(games)
       .values({ title: "Add Me Platform", slug: "add-me-platform-1" })
       .returning({ id: games.id });
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/collection",
@@ -339,7 +340,7 @@ describe("POST /api/collection/:userGameId/ignore", () => {
   it("400 sur un userGameId non-uuid", async () => {
     const app = await buildApp();
     const { userId } = await seedUserGame();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/collection/not-a-uuid/ignore",
@@ -351,7 +352,7 @@ describe("POST /api/collection/:userGameId/ignore", () => {
   it("204 ignore le jeu, statut preserve", async () => {
     const app = await buildApp();
     const { userId, userGameId } = await seedUserGame("completed");
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: `/api/collection/${userGameId}/ignore`,
@@ -374,7 +375,7 @@ describe("POST /api/collection/:userGameId/ignore", () => {
       .insert(users)
       .values({ email: "o4@test.com", username: "o4", passwordHash: "x" })
       .returning({ id: users.id });
-    const token = app.jwt.sign({ sub: other.id });
+    const token = signAccessToken(app, { id: other.id, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: `/api/collection/${userGameId}/ignore`,
@@ -397,7 +398,7 @@ describe("POST /api/collection/:userGameId/restore", () => {
   it("400 sur un userGameId non-uuid", async () => {
     const app = await buildApp();
     const { userId } = await seedUserGame();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/collection/not-a-uuid/restore",
@@ -409,7 +410,7 @@ describe("POST /api/collection/:userGameId/restore", () => {
   it("204 restaure un jeu ignore, statut TOUJOURS intact", async () => {
     const app = await buildApp();
     const { userId, userGameId } = await seedUserGame("completed");
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
 
     await app.inject({
       method: "POST",
@@ -438,7 +439,7 @@ describe("POST /api/collection/:userGameId/restore", () => {
       .insert(users)
       .values({ email: "o5@test.com", username: "o5", passwordHash: "x" })
       .returning({ id: users.id });
-    const token = app.jwt.sign({ sub: other.id });
+    const token = signAccessToken(app, { id: other.id, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: `/api/collection/${userGameId}/restore`,
@@ -452,7 +453,7 @@ describe("GET /api/collection?view=ignored", () => {
   it("liste les jeux ignores avec leur statut, absents de view=library", async () => {
     const app = await buildApp();
     const { userId, userGameId } = await seedUserGame("completed");
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
 
     await app.inject({
       method: "POST",
@@ -482,7 +483,7 @@ describe("GET /api/collection?view=ignored", () => {
   it("400 sur une valeur de view invalide", async () => {
     const app = await buildApp();
     const { userId } = await seedUserGame();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/collection?view=nope",

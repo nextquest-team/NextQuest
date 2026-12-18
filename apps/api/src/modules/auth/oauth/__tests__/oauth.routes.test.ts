@@ -15,6 +15,7 @@ import { registerCookie } from "../../../../plugins/cookie.js";
 import { registerRateLimit } from "../../../../plugins/rate-limit.js";
 import { registerErrorHandler } from "../../../../lib/error-handler.js";
 import { registerSwagger } from "../../../../plugins/swagger.js";
+import { signAccessToken } from "../../../../lib/access-token.js";
 import { oauthRoutes } from "../oauth.routes.js";
 import { googleProvider } from "../providers/google.js";
 import { softDeleteAccount } from "../../../users/account-deletion.service.js";
@@ -252,10 +253,7 @@ describe("POST /api/auth/oauth/:provider/link", () => {
     const app = await buildApp();
 
     // Create a valid JWT for testing
-    const token = app.jwt.sign(
-      { sub: "test-user-id", role: "user" },
-      { expiresIn: "15m" },
-    );
+    const token = signAccessToken(app, { id: "test-user-id", role: "user" });
 
     const res = await app.inject({
       method: "POST",
@@ -270,10 +268,7 @@ describe("POST /api/auth/oauth/:provider/link", () => {
   it("returns 400 when provider not configured", async () => {
     const app = await buildApp();
 
-    const token = app.jwt.sign(
-      { sub: "test-user-id", role: "user" },
-      { expiresIn: "15m" },
-    );
+    const token = signAccessToken(app, { id: "test-user-id", role: "user" });
 
     const res = await app.inject({
       method: "POST",
@@ -299,10 +294,7 @@ describe("POST /api/auth/oauth/:provider/link", () => {
 
     const app = await buildApp();
 
-    const token = app.jwt.sign(
-      { sub: "test-user-id", role: "user" },
-      { expiresIn: "15m" },
-    );
+    const token = signAccessToken(app, { id: "test-user-id", role: "user" });
 
     const res = await app.inject({
       method: "POST",
@@ -333,10 +325,7 @@ describe("DELETE /api/auth/oauth/:provider/link", () => {
   it("returns 400 for unsupported provider", async () => {
     const app = await buildApp();
 
-    const token = app.jwt.sign(
-      { sub: "test-user-id", role: "user" },
-      { expiresIn: "15m" },
-    );
+    const token = signAccessToken(app, { id: "test-user-id", role: "user" });
 
     const res = await app.inject({
       method: "DELETE",
@@ -351,10 +340,7 @@ describe("DELETE /api/auth/oauth/:provider/link", () => {
   it("returns 204 on successful unlink (with sufficient auth context)", async () => {
     const app = await buildApp();
 
-    const token = app.jwt.sign(
-      { sub: "test-user-id", role: "user" },
-      { expiresIn: "15m" },
-    );
+    const token = signAccessToken(app, { id: "test-user-id", role: "user" });
 
     // This will fail at the service level because the user doesn't exist,
     // but it passes JWT verification

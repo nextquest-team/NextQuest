@@ -8,6 +8,7 @@ import { registerSwagger } from "../../../../plugins/swagger.js";
 import { igdbRoutes } from "../igdb.routes.js";
 import * as service from "../igdb.service.js";
 import * as discovery from "../igdb.discovery.service.js";
+import { signAccessToken } from "../../../../lib/access-token.js";
 
 vi.spyOn(service, "enrichGames").mockResolvedValue({
   scanned: 1,
@@ -89,7 +90,7 @@ describe("POST /api/users/me/library/enrich", () => {
 
   it("appelle enrichGames scopé au user et renvoie le résumé", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "user-123", role: "user" });
+    const token = signAccessToken(app, { id: "user-123", role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/users/me/library/enrich",
@@ -104,7 +105,7 @@ describe("POST /api/users/me/library/enrich", () => {
 describe("POST /api/admin/games/enrich", () => {
   it("403 pour un user non admin", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/admin/games/enrich",
@@ -116,7 +117,7 @@ describe("POST /api/admin/games/enrich", () => {
 
   it("appelle enrichGames global pour un admin", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "admin-1", role: "admin" });
+    const token = signAccessToken(app, { id: "admin-1", role: "admin" });
     const res = await app.inject({
       method: "POST",
       url: "/api/admin/games/enrich",
@@ -137,7 +138,7 @@ describe("GET /api/games/upcoming", () => {
 
   it("200 : renvoie items + pagination, defauts limit/offset/sort", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/upcoming",
@@ -150,7 +151,7 @@ describe("GET /api/games/upcoming", () => {
 
   it("passe sort/limit/offset au service", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/upcoming?sort=date&limit=5&offset=10",
@@ -162,7 +163,7 @@ describe("GET /api/games/upcoming", () => {
 
   it("400 si sort invalide", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/upcoming?sort=banana",
@@ -174,7 +175,7 @@ describe("GET /api/games/upcoming", () => {
 
   it("400 si limit hors bornes", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/upcoming?limit=100",
@@ -186,7 +187,7 @@ describe("GET /api/games/upcoming", () => {
   it("502 si IGDB est indisponible", async () => {
     getUpcomingSpy.mockRejectedValueOnce(new Error("IGDB games a repondu HTTP 503"));
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/upcoming",
@@ -206,7 +207,7 @@ describe("GET /api/games/igdb/:igdbId", () => {
 
   it("200 : renvoie le detail et appelle le service avec l'igdbId", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/igdb/1020",
@@ -220,7 +221,7 @@ describe("GET /api/games/igdb/:igdbId", () => {
   it("404 si le jeu est introuvable sur IGDB", async () => {
     getDetailSpy.mockResolvedValueOnce(null);
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/igdb/999999",
@@ -231,7 +232,7 @@ describe("GET /api/games/igdb/:igdbId", () => {
 
   it("400 si igdbId n'est pas un entier positif", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/igdb/abc",
@@ -244,7 +245,7 @@ describe("GET /api/games/igdb/:igdbId", () => {
   it("502 si IGDB est indisponible", async () => {
     getDetailSpy.mockRejectedValueOnce(new Error("IGDB games a repondu HTTP 500"));
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/igdb/1020",

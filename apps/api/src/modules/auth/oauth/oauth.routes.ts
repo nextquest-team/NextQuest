@@ -18,8 +18,10 @@ import type { OAuthProvider } from "./providers/types.js";
 import { oauthAuthorizationUrlSchema, oauthBadRequestSchema } from "./oauth.schemas.js";
 import { RESTORE_TOKEN_PURPOSE } from "../auth.schemas.js";
 import { errorResponses, noContentSchema } from "../../../lib/openapi.js";
+import { signAccessToken } from "../../../lib/access-token.js";
+import { requireAuth } from "../../../lib/guards.js";
+import { webAppUrl } from "../../../lib/web-links.js";
 
-const OAUTH_REDIRECT_URL = process.env.OAUTH_REDIRECT_URL ?? "http://localhost:3001";
 
 const STATE_COOKIE = "oauth_state";
 const STATE_COOKIE_OPTIONS = {
@@ -105,11 +107,11 @@ export async function oauthRoutes(app: FastifyInstance) {
 
     // Le provider a refuse l'acces
     if (query.error) {
-      return reply.redirect(`${OAUTH_REDIRECT_URL}?error=oauth_denied`);
+      return reply.redirect(`${webAppUrl()}?error=oauth_denied`);
     }
 
     if (!query.code || !query.state) {
-      return reply.redirect(`${OAUTH_REDIRECT_URL}?error=missing_params`);
+      return reply.redirect(`${webAppUrl()}?error=missing_params`);
     }
 
     // Verification CSRF
@@ -117,7 +119,7 @@ export async function oauthRoutes(app: FastifyInstance) {
     reply.clearCookie(STATE_COOKIE, { path: "/api/auth/oauth" });
 
     if (!savedState || savedState !== query.state) {
-      return reply.redirect(`${OAUTH_REDIRECT_URL}?error=invalid_state`);
+      return reply.redirect(`${webAppUrl()}?error=invalid_state`);
     }
 
     try {
@@ -144,7 +146,7 @@ export async function oauthRoutes(app: FastifyInstance) {
           { expiresIn: "15m" },
         );
         return reply.redirect(
-          `${OAUTH_REDIRECT_URL}?error=account_pending_deletion&restore_token=${restoreToken}`,
+          `${webAppUrl()}?error=account_pending_deletion&restore_token=${restoreToken}`,
         );
       }
 
@@ -156,20 +158,17 @@ export async function oauthRoutes(app: FastifyInstance) {
         request.headers["user-agent"],
       );
 
-      const jwtToken = app.jwt.sign(
-        { sub: result.user.id, role: result.user.role },
-        { expiresIn: "15m" },
-      );
+      const jwtToken = signAccessToken(app, { id: result.user.id, role: result.user.role });
 
       reply.setCookie(REFRESH_COOKIE, refreshToken, REFRESH_COOKIE_OPTIONS);
 
       // Redirige vers le front avec le token
       return reply.redirect(
-        `${OAUTH_REDIRECT_URL}/auth/callback?token=${jwtToken}`,
+        `${webAppUrl()}/auth/callback?token=${jwtToken}`,
       );
     } catch (err) {
       app.log.error(err, "OAuth callback failed");
-      return reply.redirect(`${OAUTH_REDIRECT_URL}?error=oauth_failed`);
+      return reply.redirect(`${webAppUrl()}?error=oauth_failed`);
     }
   });
 
@@ -181,7 +180,7 @@ export async function oauthRoutes(app: FastifyInstance) {
       // le cout crypto de la verification du token. 10/min par IP.
       onRequest: [
         app.rateLimit({ max: 10, timeWindow: "1 minute" }),
-        async (req) => req.jwtVerify(),
+        requireAuth,
       ],
       schema: {
         tags: ["OAuth"],
@@ -225,7 +224,7 @@ export async function oauthRoutes(app: FastifyInstance) {
   r.delete(
     "/oauth/:provider/link",
     {
-      onRequest: [async (req) => req.jwtVerify()],
+      onRequest: [requireAuth],
       schema: {
         tags: ["OAuth"],
         operationId: "unlinkOAuthProvider",

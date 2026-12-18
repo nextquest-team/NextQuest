@@ -10,6 +10,8 @@ import {
   pendingDeletionSchema,
   RESTORE_TOKEN_PURPOSE,
 } from "./auth.schemas.js";
+import { signAccessToken } from "../../lib/access-token.js";
+import { requireAuth } from "../../lib/guards.js";
 import { userDTOSchema } from "../users/users.dto.js";
 import { errorResponses, noContentSchema } from "../../lib/openapi.js";
 import {
@@ -86,10 +88,7 @@ export async function authRoutes(app: FastifyInstance) {
       request.headers["user-agent"],
     );
 
-    const accessToken = app.jwt.sign(
-      { sub: user.id, role: user.role },
-      { expiresIn: "15m" },
-    );
+    const accessToken = signAccessToken(app, { id: user.id, role: user.role });
 
     reply.setCookie(REFRESH_COOKIE, refreshToken, COOKIE_OPTIONS);
 
@@ -154,10 +153,7 @@ export async function authRoutes(app: FastifyInstance) {
       request.headers["user-agent"],
     );
 
-    const accessToken = app.jwt.sign(
-      { sub: user.id, role: user.role },
-      { expiresIn: "15m" },
-    );
+    const accessToken = signAccessToken(app, { id: user.id, role: user.role });
 
     reply.setCookie(REFRESH_COOKIE, refreshToken, COOKIE_OPTIONS);
 
@@ -230,10 +226,7 @@ export async function authRoutes(app: FastifyInstance) {
         request.ip,
         request.headers["user-agent"],
       );
-      const accessToken = app.jwt.sign(
-        { sub: claims.sub, role: user.role },
-        { expiresIn: "15m" },
-      );
+      const accessToken = signAccessToken(app, { id: claims.sub, role: user.role });
       reply.setCookie(REFRESH_COOKIE, refreshToken, COOKIE_OPTIONS);
       return reply.send({ user, accessToken, refreshToken });
     },
@@ -268,10 +261,7 @@ export async function authRoutes(app: FastifyInstance) {
       return reply.code(401).send({ error: "Session invalide ou expiree" });
     }
 
-    const accessToken = app.jwt.sign(
-      { sub: result.user.id, role: result.user.role },
-      { expiresIn: "15m" },
-    );
+    const accessToken = signAccessToken(app, { id: result.user.id, role: result.user.role });
 
     reply.setCookie(REFRESH_COOKIE, result.refreshToken, COOKIE_OPTIONS);
 
@@ -310,7 +300,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.post(
     "/auth/logout-all",
     {
-      onRequest: [async (req) => req.jwtVerify()],
+      onRequest: [requireAuth],
       schema: {
         tags: ["Auth"],
         operationId: "logoutAll",
@@ -338,7 +328,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.get(
     "/auth/me",
     {
-      onRequest: [async (req) => req.jwtVerify()],
+      onRequest: [requireAuth],
       schema: {
         tags: ["Auth"],
         operationId: "getCurrentUser",

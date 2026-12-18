@@ -27,6 +27,7 @@ import { getOwnedGames, getPlayerSummary } from "../steam.client.js";
 import { linkSteamAccount } from "../steam.service.js";
 import * as igdbService from "../../../games/igdb/igdb.service.js";
 import { markEnrichStart } from "../../../games/igdb/enrich-progress.js";
+import { signAccessToken } from "../../../../lib/access-token.js";
 
 const mockedVerify = vi.mocked(verifySteamAssertion);
 const mockedGetOwnedGames = vi.mocked(getOwnedGames);
@@ -70,7 +71,7 @@ async function createUserAndToken(app: Awaited<ReturnType<typeof buildApp>>) {
       passwordHash: "x",
     })
     .returning({ id: users.id });
-  const token = app.jwt.sign({ sub: u.id });
+  const token = signAccessToken(app, { id: u.id, role: "user" });
   return { userId: u.id, token };
 }
 

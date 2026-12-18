@@ -24,6 +24,9 @@ import { gamesRoutes } from "./modules/games/games.routes.js";
 import { platformsRoutes } from "./modules/referentials/platforms.routes.js";
 import { genresRoutes } from "./modules/referentials/genres.routes.js";
 import { scheduleReleaseRefresh } from "./modules/games/refresh/release-refresh.scheduler.js";
+import { parseTrustProxy } from "./lib/trust-proxy.js";
+import { assertProductionMailConfig } from "./lib/mail/config.js";
+import { drainBackgroundJobs } from "./lib/background.js";
 import { scheduleAccountPurge } from "./modules/users/purge.scheduler.js";
 
 const app = Fastify({
@@ -32,11 +35,11 @@ const app = Fastify({
       target: "pino-pretty",
     },
   },
-  // L'API tourne derriere un reverse proxy (Docker bridge en dev, proxy applicatif en prod).
-  // Sans trustProxy, request.ip retourne l'IP du dernier hop (la gateway Docker 172.18.0.1)
-  // au lieu de la vraie IP client portee par X-Forwarded-For. Indispensable pour que
-  // sessions.ip_address et le rate-limiter par IP soient corrects.
-  trustProxy: true,
+  // TRUST_PROXY = nombre de reverse proxies devant l'API (entier). Absent ou vide :
+  // on ne fait confiance a aucun en-tete X-Forwarded-For, request.ip est l'adresse
+  // de la socket. Avec `true`, n'importe quel client pourrait forger son IP et
+  // contourner la limitation de debit par IP.
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 });
 
 app.setValidatorCompiler(validatorCompiler);
@@ -44,7 +47,14 @@ app.setSerializerCompiler(serializerCompiler);
 
 registerErrorHandler(app);
 
+// A l'arret, on laisse finir les envois d'email en cours avant de fermer.
+app.addHook("onClose", async () => {
+  await drainBackgroundJobs();
+});
+
 async function start() {
+  assertProductionMailConfig();
+
   // L'ordre d'enregistrement compte : CORS et Swagger d'abord (infra),
   // puis JWT et Cookie (securite), puis les routes (fonctionnel)
   await registerCors(app);

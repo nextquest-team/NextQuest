@@ -7,6 +7,7 @@ import { registerJwt } from "../../../plugins/jwt.js";
 import { registerErrorHandler } from "../../../lib/error-handler.js";
 import { registerSwagger } from "../../../plugins/swagger.js";
 import { genresRoutes } from "../genres.routes.js";
+import { signAccessToken } from "../../../lib/access-token.js";
 
 // Slugs dedies a ce test : "genres" est un referentiel partage (les 23 genres
 // IGDB semes par la migration 0013 sont deja presents). On ne purge donc jamais
@@ -55,7 +56,7 @@ describe("GET /api/genres", () => {
       { name: "Zeta Genre", slug: "test-genre-zeta", igdbId: 9001 },
       { name: "Alpha Genre", slug: "test-genre-alpha", igdbId: null },
     ]);
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/genres",

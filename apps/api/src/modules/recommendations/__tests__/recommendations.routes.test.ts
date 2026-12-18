@@ -7,6 +7,7 @@ import { registerJwt } from "../../../plugins/jwt.js";
 import { registerErrorHandler } from "../../../lib/error-handler.js";
 import { registerSwagger } from "../../../plugins/swagger.js";
 import { recommendationsRoutes } from "../recommendations.routes.js";
+import { signAccessToken } from "../../../lib/access-token.js";
 
 async function buildApp() {
   const app = Fastify();
@@ -128,7 +129,7 @@ describe("GET /api/recommendations", () => {
   it("groupe par bucket sans parametre", async () => {
     const app = await buildApp();
     const { userId } = await seedRecommendations();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/recommendations",
@@ -149,7 +150,7 @@ describe("GET /api/recommendations", () => {
   it("filtre par bucket et pagine", async () => {
     const app = await buildApp();
     const { userId } = await seedRecommendations();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/recommendations?bucket=discovery&limit=5",
@@ -169,7 +170,7 @@ describe("GET /api/recommendations", () => {
   it("retourne les recos en ordre decroissant de score", async () => {
     const app = await buildApp();
     const { userId } = await seedRecommendations();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/recommendations?bucket=discovery",
@@ -189,7 +190,7 @@ describe("GET /api/recommendations", () => {
   it("exclut les recos avec feedback", async () => {
     const app = await buildApp();
     const { userId } = await seedRecommendations();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
 
     // Grouped response
     const groupRes = await app.inject({
@@ -208,7 +209,7 @@ describe("GET /api/recommendations", () => {
   it("retourne la structure complete avec game et genres", async () => {
     const app = await buildApp();
     const { userId } = await seedRecommendations();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/recommendations?bucket=library_unplayed",
@@ -249,7 +250,7 @@ describe("POST /api/recommendations/:id/feedback", () => {
   it("renvoie 404 si la reco n'existe pas", async () => {
     const app = await buildApp();
     const { userId } = await seedRecommendations();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const fakeRecoId = "550e8400-e29b-41d4-a716-446655440000";
     const res = await app.inject({
       method: "POST",
@@ -264,7 +265,7 @@ describe("POST /api/recommendations/:id/feedback", () => {
   it("renvoie 404 si la reco appartient a un autre user", async () => {
     const app = await buildApp();
     const { userId } = await seedRecommendations();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
 
     // Seed another user and their reco
     const [otherUser] = await db
@@ -305,7 +306,7 @@ describe("POST /api/recommendations/:id/feedback", () => {
   it("enregistre le feedback et le rend invisible ensuite", async () => {
     const app = await buildApp();
     const { userId } = await seedRecommendations();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
 
     // Get reco list first to find one
     const listRes = await app.inject({
@@ -340,7 +341,7 @@ describe("POST /api/recommendations/:id/feedback", () => {
   it("accepte les actions liked, dismissed et added", async () => {
     const app = await buildApp();
     const { userId } = await seedRecommendations();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
 
     // Seed 3 recos for testing each action
     const [game1] = await db
@@ -423,7 +424,7 @@ describe("POST /api/recommendations/:id/feedback", () => {
   it("persiste le feedback en base avec timestamp", async () => {
     const app = await buildApp();
     const { userId } = await seedRecommendations();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
 
     // Get a reco
     const listRes = await app.inject({
@@ -502,7 +503,7 @@ describe("POST /api/recommendations/generate", () => {
       status: "backlog",
     });
 
-    const token = app.jwt.sign({ sub: user.id });
+    const token = signAccessToken(app, { id: user.id, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/recommendations/generate",
@@ -569,7 +570,7 @@ describe("POST /api/recommendations/generate", () => {
       })
       .returning({ id: recommendations.id });
 
-    const token = app.jwt.sign({ sub: user.id });
+    const token = signAccessToken(app, { id: user.id, role: "user" });
 
     // Call generate
     const res = await app.inject({
@@ -642,7 +643,7 @@ describe("POST /api/recommendations/generate", () => {
       })
       .returning({ id: recommendations.id });
 
-    const token = app.jwt.sign({ sub: user.id });
+    const token = signAccessToken(app, { id: user.id, role: "user" });
 
     // Call generate
     await app.inject({
@@ -690,7 +691,7 @@ describe("ordre de rotation (skipped_at)", () => {
       },
     ]);
 
-    const token = app.jwt.sign({ sub: user.id });
+    const token = signAccessToken(app, { id: user.id, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/recommendations?bucket=discovery",
@@ -733,7 +734,7 @@ describe("ordre de rotation (skipped_at)", () => {
       },
     ]);
 
-    const token = app.jwt.sign({ sub: user.id });
+    const token = signAccessToken(app, { id: user.id, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/recommendations?bucket=discovery",
@@ -790,7 +791,7 @@ describe("POST /api/recommendations/refresh", () => {
   it("renvoie 400 si skip contient un id non-uuid", async () => {
     const app = await buildApp();
     const { userId } = await seedTwoDiscovery();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/recommendations/refresh",
@@ -803,7 +804,7 @@ describe("POST /api/recommendations/refresh", () => {
   it("passe la carte affichee et fait remonter la suivante", async () => {
     const app = await buildApp();
     const { userId, r1, g1, g2 } = await seedTwoDiscovery();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
 
     // Avant : g1 (meilleur score) est en tete.
     const before = await app.inject({
@@ -836,7 +837,7 @@ describe("POST /api/recommendations/refresh", () => {
   it("accepte un skip vide et renvoie le set groupe courant", async () => {
     const app = await buildApp();
     const { userId, g1 } = await seedTwoDiscovery();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/recommendations/refresh",
@@ -852,7 +853,7 @@ describe("POST /api/recommendations/refresh", () => {
   it("ne passe pas une reco d'un autre user", async () => {
     const app = await buildApp();
     const { userId } = await seedTwoDiscovery();
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
 
     // Reco appartenant a un autre user.
     const [other] = await db
@@ -911,7 +912,7 @@ describe("POST /api/recommendations/refresh", () => {
       nextGameIds[b] = gNext.id;
     }
 
-    const token = app.jwt.sign({ sub: user.id });
+    const token = signAccessToken(app, { id: user.id, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/recommendations/refresh",

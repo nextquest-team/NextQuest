@@ -8,6 +8,7 @@ import { registerJwt } from "../../../plugins/jwt.js";
 import { registerErrorHandler } from "../../../lib/error-handler.js";
 import { registerSwagger } from "../../../plugins/swagger.js";
 import { accountDeletionRoutes } from "../account-deletion.routes.js";
+import { signAccessToken } from "../../../lib/access-token.js";
 
 async function buildApp() {
   const app = Fastify();
@@ -48,7 +49,7 @@ async function createOauthUser() {
 }
 
 function getToken(app: Awaited<ReturnType<typeof buildApp>>, userId: string) {
-  return app.jwt.sign({ sub: userId, role: "user" }, { expiresIn: "15m" });
+  return signAccessToken(app, { id: userId, role: "user" });
 }
 
 beforeEach(async () => {

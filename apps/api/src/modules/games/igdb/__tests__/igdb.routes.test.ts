@@ -27,6 +27,7 @@ const upcomingSample = [
     hypes: 100,
     genres: [{ igdbId: 12, name: "RPG", slug: "rpg" }],
     platforms: [{ igdbId: 6, name: "PC", abbreviation: "PC" }],
+    companies: [{ igdbId: 70, name: "Studio", developer: true, publisher: false }],
   },
 ];
 // Forme complete d'un GameDetailDTO (gameDetailDTOSchema) : nullables a null,
@@ -158,6 +159,45 @@ describe("GET /api/games/upcoming", () => {
     });
     expect(res.statusCode).toBe(200);
     expect(getUpcomingSpy).toHaveBeenCalledWith({ limit: 5, offset: 10, sort: "date" });
+  });
+
+  // Casses attrapees : parametre repete refuse ou reduit a sa derniere valeur,
+  // filtre non transmis au service.
+  it("transmet les filtres repetes et la periode au service", async () => {
+    const app = await buildApp();
+    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/games/upcoming?genre=12&genre=31&platform=6&company=70&from=2027-01-01&to=2027-01-31",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(getUpcomingSpy).toHaveBeenCalledWith({
+      limit: 20,
+      offset: 0,
+      sort: "hype",
+      genre: [12, 31],
+      platform: [6],
+      company: [70],
+      from: "2027-01-01",
+      to: "2027-01-31",
+    });
+  });
+
+  it.each([
+    ["fin avant le debut", "from=2027-02-01&to=2027-01-01"],
+    ["date mal formee", "from=01-02-2027"],
+    ["genre non numerique", "genre=rpg"],
+  ])("400 si %s", async (_cas, query) => {
+    const app = await buildApp();
+    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const res = await app.inject({
+      method: "GET",
+      url: `/api/games/upcoming?${query}`,
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(getUpcomingSpy).not.toHaveBeenCalled();
   });
 
   it("400 si sort invalide", async () => {

@@ -179,6 +179,44 @@ describe("GET /api/collection", () => {
     expect(body.items[0].game.title).toBeDefined();
     expect(body.limit).toBe(20);
   });
+  // STA-02 : cocher plusieurs statuts doit filtrer sur leur union. Casses
+  // attrapees : param repete refuse (400, l'etat d'avant), filtre ignore
+  // (3 jeux renvoyes), ou intersection au lieu de l'union (0 jeu).
+  it("status repete filtre sur l'union des statuts coches", async () => {
+    const app = await buildApp();
+    const { userId } = await seedUserGame("backlog");
+    for (const [i, status] of (["playing", "completed"] as const).entries()) {
+      const [g] = await db
+        .insert(games)
+        .values({ title: `Jeu ${status}`, slug: `jeu-statut-${i}` })
+        .returning({ id: games.id });
+      await db.insert(userGames).values({ userId, gameId: g.id, status });
+    }
+    const token = app.jwt.sign({ sub: userId });
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/collection?status=backlog&status=playing",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.body);
+    expect(body.total).toBe(2);
+    expect(body.items.map((i: { status: string }) => i.status).sort()).toEqual([
+      "backlog",
+      "playing",
+    ]);
+  });
+  it("400 si un des statuts repetes est inconnu", async () => {
+    const app = await buildApp();
+    const { userId } = await seedUserGame();
+    const token = app.jwt.sign({ sub: userId });
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/collection?status=backlog&status=wishlist",
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.statusCode).toBe(400);
+  });
   it("400 si limit > 100", async () => {
     const app = await buildApp();
     const { userId } = await seedUserGame();

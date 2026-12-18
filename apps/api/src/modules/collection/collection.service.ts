@@ -203,7 +203,8 @@ async function tagsByGame(gameIds: string[]): Promise<Map<string, TagRef[]>> {
 // n'est jamais touche par cette bascule, il reste affiche tel quel.
 export async function listCollection(params: {
   userId: string;
-  status?: GameStatus;
+  // Un statut ou plusieurs (filtre multi-statut du front, STA-02).
+  status?: GameStatus | GameStatus[];
   search?: string;
   platformIds?: string[];
   sortBy?: "recent" | "platform" | "genre";
@@ -229,7 +230,9 @@ export async function listCollection(params: {
       ? isNotNull(userGames.excludedAt)
       : isNull(userGames.excludedAt),
   );
-  if (status) conds.push(eq(userGames.status, status));
+  // Un jeu n'a qu'un statut a la fois : plusieurs statuts coches = union (OR).
+  const statuses = status === undefined ? [] : Array.isArray(status) ? status : [status];
+  if (statuses.length > 0) conds.push(inArray(userGames.status, statuses));
   if (search) conds.push(ilike(games.title, `%${search}%`));
   // match "au moins une" des plateformes selectionnees (OR), pas une intersection :
   // un user_game n'a qu'une seule platformId, inArray couvre 1..n valeurs.

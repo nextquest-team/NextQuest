@@ -292,6 +292,12 @@
 
 ## 17 novembre 2026
 
+**Backlog de user stories (`docs/user-stories.md`)** -- 56 stories en 11 épics, alignées sur le cahier des charges v1.1 et ses trois personas (Maxime, Émilie, Lucas). Chaque story a son rôle, son besoin, son bénéfice, des critères d'acceptation vérifiables, une priorité MoSCoW et un état. Priorité et état sont deux axes séparés : 17 faites, 7 en cours, 32 à faire, « fait » voulant dire faisable de bout en bout sur le web.
+
+**Suivi sur Trello** -- Une carte par story (critères en liste à cocher) et une carte par livraison passée, rangées en Backlog produit, Backlog JB, Backlog Loreleï, En cours, En revue, Fait. Les anciennes cartes sont archivées, pas supprimées.
+
+**Diaporama des user stories (`presentation/user-stories/`)** -- Support de la présentation du 20/11 : le parcours d'une joueuse en cinq stories (inscription, import Steam, statut, suivi des sorties, recommandations) avec les écrans réels, la carte des épics et le backlog complet en annexe. Même design system que le web, scène 1920x1080 mise à l'échelle, export PDF possible.
+
 **Migration Nuxt 3 vers Nuxt 4 (#161)** -- `nuxt` passe en `^4.6.4` et `vue-router` en `^5.4.0` ; Nuxt 4.6 exige `vite ^8.3.5`, l'override est donc figé en exact 8.3.8. Je retire les deux contournements Nuxt 3 de `nuxt.config.ts` (`workspaceDir` et le hook `vite:extendConfig`) : le HMR vérifié dans un vrai navigateur ne produit plus l'erreur `handleUpgrade`. Les 8 alertes Dependabot visant `nuxt` < 4 disparaissent.
 
 **Ce que Nuxt 4 a cassé côté code** -- `noUncheckedIndexedAccess` est actif dans son tsconfig (des `!` dans 13 fichiers de tests, un `?.` dans `useFocusTrap`), et `$fetch` est désormais un auto-import de `#build/fetch` : `vi.stubGlobal('$fetch')` ne l'atteint plus, `useAuth.test.ts` passe par `mockNuxtImport('$fetch')`. Les tests de stores ont besoin de l'environnement `nuxt`. Reste un avertissement `useLayout` (Vuetify entre en collision avec l'auto-import natif), sans effet.

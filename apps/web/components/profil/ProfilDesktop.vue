@@ -143,6 +143,9 @@ onMounted(init)
           {{ t('auth.logout') }}
         </button>
 
+        <!-- Suppression du compte -->
+        <AccountDeleteAccountSection />
+
       </div>
     </ClientOnly>
   </div>

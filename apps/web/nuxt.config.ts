@@ -35,6 +35,12 @@ export default defineNuxtConfig({
     // SSR évite un flash de contenu vide et l'écrasement du state par le
     // payload Pinia serveur (le definePageMeta ssr:false n'a pas d'effet ici).
     '/timeline': { ssr: false },
+    // Pages qui reçoivent un jeton dans l'URL (lien d'email, retour OAuth) :
+    // aucun Referer ne doit le transmettre à une ressource tierce.
+    '/auth/verify-email': { headers: { 'Referrer-Policy': 'no-referrer' } },
+    '/auth/reset-password': { headers: { 'Referrer-Policy': 'no-referrer' } },
+    '/auth/forgot-password': { headers: { 'Referrer-Policy': 'no-referrer' } },
+    '/auth/callback': { headers: { 'Referrer-Policy': 'no-referrer' } },
   },
 
   i18n: {

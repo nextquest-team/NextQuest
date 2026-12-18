@@ -10,6 +10,11 @@ const {
   error,
   loginWithOAuth,
   handleLogin,
+  pendingDeletion,
+  restoreError,
+  isRestoring,
+  restoreAccount,
+  deletedUntil,
 } = useLoginForm()
 </script>
 
@@ -23,6 +28,17 @@ const {
     <div class="login-desktop-layout">
       <!-- Colonne gauche : formulaire email/mot de passe -->
       <div class="login-left">
+        <AccountNotice v-if="deletedUntil && !pendingDeletion" tone="info" class="auth-notice">
+          <p>{{ t('account.deletion.done', { date: deletedUntil }) }}</p>
+        </AccountNotice>
+        <AuthPendingDeletionPanel
+          v-if="pendingDeletion"
+          class="auth-notice"
+          :purge-after="pendingDeletion.purgeAfter"
+          :error="restoreError"
+          :loading="isRestoring"
+          @restore="restoreAccount"
+        />
         <v-form ref="form" @submit.prevent="handleLogin">
           <div class="auth-fields">
             <UiPatchInput
@@ -164,5 +180,9 @@ const {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.auth-notice {
+  margin-bottom: 1.25rem;
 }
 </style>

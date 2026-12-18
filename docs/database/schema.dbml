@@ -273,21 +273,27 @@ Table sessions {
   }
 }
 
-// Tokens a usage unique (verification email, reset password)
-// A la creation d un nouveau token, invalider tous les tokens existants du meme (user_id, type)
+// Tokens a usage unique (verification email : 24 h, reset password : 30 min)
+// Jeton opaque de 256 bits envoye par email ; seul son SHA-256 est stocke.
+// Un nouveau lien remplace l ancien (index unique partiel + INSERT ON CONFLICT).
+// Consommation : UPDATE conditionnel (used_at IS NULL, non expire, email identique
+// a celui du compte) dans la meme transaction que son effet. Ordre des verrous
+// partout : users, puis verification_tokens, puis sessions.
 Table verification_tokens {
   id uuid [pk]
-  user_id uuid [ref: > users.id, not null]
+  user_id uuid [ref: > users.id, not null, note: 'ON DELETE CASCADE : un jeton sans compte n a aucun sens, la purge RGPD l efface']
   type verification_token_type_enum [not null]
   token_hash varchar(128) [not null, note: 'SHA-256 du token -- jamais le token brut']
-  attempts int [default: 0, note: 'CHECK (>= 0). Invalider apres 5 tentatives']
+  email varchar(255) [not null, note: 'Adresse a laquelle le lien a ete envoye. Doit egaler users.email a la consommation']
+  attempts int [default: 0, note: 'Inutilise : jetons de 256 bits, pas de bruteforce possible']
   expires_at timestamptz [not null]
-  used_at timestamptz [note: 'Non-null = token deja utilise']
+  used_at timestamptz [note: 'Non-null = plus utilisable : consomme ou remplace par un jeton plus recent']
   created_at timestamptz [default: `now()`]
 
   indexes {
     (token_hash) [unique]
-    (user_id, type) [note: 'Max 3 tokens actifs par type par user. Delai min 60s entre creations']
+    (user_id, type) [note: 'Recherche des jetons d un user par type']
+    (user_id, type) [unique, name: 'uq_verification_tokens_active', note: 'Partiel : WHERE used_at IS NULL. Un seul jeton actif par type ; ON CONFLICT remplace l ancien']
   }
 }
 

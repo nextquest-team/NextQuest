@@ -1,6 +1,10 @@
 import { db, connectedServices, services } from "@nextquest/db";
 import { and, eq } from "drizzle-orm";
 import type { LinkedAccount } from "../core/platform-adapter.js";
+import {
+  ExternalAccountAlreadyLinkedError,
+  isExternalAccountConflict,
+} from "../core/platform-errors.js";
 
 // Statut initial a l'import, base sur le temps de jeu TOTAL : un jeu deja joue
 // (peu importe quand) arrive "en cours", un jeu jamais lance reste "a faire".
@@ -56,22 +60,30 @@ export async function linkSteamAccount(
     )
     .limit(1);
 
-  await db
-    .insert(connectedServices)
-    .values({
-      userId,
-      serviceId,
-      externalUserId: steamId,
-      externalUsername: personaName,
-    })
-    .onConflictDoUpdate({
-      target: [connectedServices.userId, connectedServices.serviceId],
-      set: {
+  try {
+    await db
+      .insert(connectedServices)
+      .values({
+        userId,
+        serviceId,
         externalUserId: steamId,
         externalUsername: personaName,
-        updatedAt: new Date(),
-      },
-    });
+      })
+      .onConflictDoUpdate({
+        target: [connectedServices.userId, connectedServices.serviceId],
+        set: {
+          externalUserId: steamId,
+          externalUsername: personaName,
+          updatedAt: new Date(),
+        },
+      });
+  } catch (err) {
+    // Ce SteamID appartient deja a un autre joueur : on refuse sans dire lequel.
+    if (isExternalAccountConflict(err)) {
+      throw new ExternalAccountAlreadyLinkedError();
+    }
+    throw err;
+  }
 
   return { steamId, personaName, isFirstLink: !existing };
 }

@@ -26,3 +26,26 @@ export class ReauthRequiredError extends Error {
     this.name = "ReauthRequiredError";
   }
 }
+
+// Le compte externe est deja lie a un AUTRE utilisateur (unicite service + compte
+// externe). Le message ne dit jamais a qui : ce serait reveler un lien entre comptes.
+export class ExternalAccountAlreadyLinkedError extends Error {
+  constructor() {
+    super("Ce compte est deja lie a un autre profil NextQuest");
+    this.name = "ExternalAccountAlreadyLinkedError";
+  }
+}
+
+// Vrai si l'erreur vient de la contrainte d'unicite (service, compte externe).
+// Drizzle met l'erreur postgres dans `cause` (ou la renvoie telle quelle selon la version).
+export function isExternalAccountConflict(err: unknown): boolean {
+  const pg = (err as { cause?: unknown })?.cause ?? err;
+  const { code, constraint_name } = (pg ?? {}) as {
+    code?: string;
+    constraint_name?: string;
+  };
+  return (
+    code === "23505" &&
+    constraint_name === "connected_services_service_id_external_user_id_unique"
+  );
+}

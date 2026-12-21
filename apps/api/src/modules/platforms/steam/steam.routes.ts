@@ -7,7 +7,10 @@ import {
   markSyncFailure,
   readableSyncError,
 } from "../core/platform-sync.service.js";
-import { PlatformAccessError } from "../core/platform-errors.js";
+import {
+  ExternalAccountAlreadyLinkedError,
+  PlatformAccessError,
+} from "../core/platform-errors.js";
 import {
   linkSteamAccount,
   unlinkSteamAccount,
@@ -76,7 +79,7 @@ export async function steamRoutes(app: FastifyInstance) {
         operationId: "steamCallback",
         summary: "Callback OpenID Steam",
         description:
-          "Appelee par Steam apres authentification OpenID. Verifie le state et l'assertion, lie le compte Steam au user, puis redirige (302) vers le front (/game-list?steam=linked&first=0|1). Pas de reponse JSON en cas de succes.",
+          "Appelee par Steam apres authentification OpenID. Verifie le state et l'assertion, lie le compte Steam au user, puis redirige (302) vers le front (/game-list?steam=linked&first=0|1). Si ce compte Steam est deja lie a un autre joueur : redirection vers /game-list?steam=already_linked. Pas de reponse JSON en cas de succes.",
         response: {
           ...errorResponses(401),
         },
@@ -106,11 +109,19 @@ export async function steamRoutes(app: FastifyInstance) {
         steamId,
         process.env.STEAM_API_KEY ?? "",
       );
-      const result = await linkSteamAccount(
-        userId,
-        steamId,
-        summary?.personaName ?? null,
-      );
+      let result;
+      try {
+        result = await linkSteamAccount(
+          userId,
+          steamId,
+          summary?.personaName ?? null,
+        );
+      } catch (err) {
+        if (err instanceof ExternalAccountAlreadyLinkedError) {
+          return reply.redirect(`${FRONTEND_URL}/game-list?steam=already_linked`);
+        }
+        throw err;
+      }
 
       return reply.redirect(
         `${FRONTEND_URL}/game-list?steam=linked&first=${result.isFirstLink ? 1 : 0}`,

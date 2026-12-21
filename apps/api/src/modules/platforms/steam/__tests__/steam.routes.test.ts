@@ -155,6 +155,37 @@ describe("GET /api/platforms/steam/callback", () => {
     expect(conn[0].externalUsername).toBe("Gaben");
   });
 
+  // Casse attrapee : sans traduction du conflit d'unicite (service, compte externe),
+  // un SteamID deja lie a un autre joueur finit en 500, ou ecrase la liaison existante.
+  it("refuse un compte Steam deja lie a un autre joueur, sans toucher a sa liaison", async () => {
+    const app = await buildApp();
+    const { userId: ownerId } = await createUserAndToken(app);
+    await linkSteamAccount(ownerId, "76561198000000000", "Gaben");
+    const [other] = await db
+      .insert(users)
+      .values({ email: "steam-other@test.com", username: "steamother", passwordHash: "x" })
+      .returning({ id: users.id });
+    const state = app.jwt.sign(
+      { sub: other.id, scope: "steam_link" },
+      { expiresIn: "10m" },
+    );
+    mockedVerify.mockResolvedValue("76561198000000000");
+    mockedGetPlayerSummary.mockResolvedValue({ personaName: "Gaben", avatarUrl: null });
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/api/platforms/steam/callback?state=${state}&openid.claimed_id=https://steamcommunity.com/openid/id/76561198000000000`,
+    });
+
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toMatch(/\/game-list\?steam=already_linked$/);
+    const rows = await db
+      .select({ userId: connectedServices.userId })
+      .from(connectedServices)
+      .where(eq(connectedServices.externalUserId, "76561198000000000"));
+    expect(rows).toEqual([{ userId: ownerId }]);
+  });
+
   it("renvoie 401 si Steam invalide l'assertion", async () => {
     const app = await buildApp();
     const { userId } = await createUserAndToken(app);

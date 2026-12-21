@@ -263,6 +263,10 @@ export function useGameList() {
       } else {
         importMessage.value = { type: 'success', text: t('gameList.steamLinkedSuccess') }
       }
+    } else if (route.query.steam === 'already_linked') {
+      // Ce compte Steam appartient deja a un autre joueur : rien n'a ete lie.
+      navigateTo('/game-list', { replace: true })
+      importMessage.value = { type: 'error', text: t('gameList.steamAlreadyLinked') }
     }
   }
 

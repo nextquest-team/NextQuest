@@ -72,6 +72,7 @@
     "linkSteam": "Link Steam",
     "steamLinked": "Steam linked",
     "steamLinkedSuccess": "Steam account linked successfully!",
+    "steamAlreadyLinked": "This Steam account is already linked to another NextQuest profile.",
     "importSteam": "Import my library",
     "importing": "Importing…",
     "importSuccess": "games imported!",

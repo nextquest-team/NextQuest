@@ -2264,7 +2264,7 @@
         "tags": [
           "Platforms"
         ],
-        "description": "Appelee par Steam apres authentification OpenID. Verifie le state et l'assertion, lie le compte Steam au user, puis redirige (302) vers le front (/game-list?steam=linked&first=0|1). Pas de reponse JSON en cas de succes.",
+        "description": "Appelee par Steam apres authentification OpenID. Verifie le state et l'assertion, lie le compte Steam au user, puis redirige (302) vers le front (/game-list?steam=linked&first=0|1). Si ce compte Steam est deja lie a un autre joueur : redirection vers /game-list?steam=already_linked. Pas de reponse JSON en cas de succes.",
         "responses": {
           "401": {
             "description": "Erreur",

@@ -272,6 +272,17 @@ describe('useGameList', () => {
       expect(importMessage.value?.type).toBe('success')
     })
 
+    // Casse attrapee : le retour "deja lie a un autre joueur" traite comme un succes
+    // (auto-import lance) ou ignore sans message.
+    it("affiche une erreur sans importer quand le compte Steam est deja lie ailleurs", async () => {
+      routeMock.query = { steam: 'already_linked' }
+      const { init, importMessage } = useGameList()
+      init()
+      await flushPromises()
+      expect(startProgressMock).not.toHaveBeenCalled()
+      expect(importMessage.value).toEqual({ type: 'error', text: 'steamAlreadyLinked' })
+    })
+
     it("n'auto-importe pas sans param steam", async () => {
       const { init } = useGameList()
       init()

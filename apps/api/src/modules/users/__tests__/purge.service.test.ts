@@ -10,7 +10,7 @@ import {
   conversationMembers,
   messages,
 } from "@nextquest/db";
-import { eq, isNull, sql } from "drizzle-orm";
+import { eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { drainBackgroundJobs } from "../../../lib/background.js";
 import { setMailTransportForTests } from "../../../lib/mail/mailer.js";
 import { MemoryMailTransport } from "../../../lib/mail/memory.transport.js";
@@ -270,6 +270,10 @@ describe("restauration et purge concurrentes", () => {
       await db.execute(sql`update users set deleted_at = now() + interval '40 milliseconds' where id = ${user.id}`);
       const [row] = await db.select().from(users).where(eq(users.id, user.id));
       await new Promise((resolve) => setTimeout(resolve, 30));
+      // Une itération précédente peut laisser son compte en attente (restauration
+      // refusée juste après la limite, purge passée juste avant) : la purge suivante
+      // le ramasse aussi. La borne porte donc sur les candidats présents, pas sur 1.
+      const pendingBefore = await db.select({ id: users.id }).from(users).where(isNotNull(users.deletedAt));
 
       const [restored, summary] = await Promise.all([
         restoreAccount(user.id, row.deletedAt!.getTime()),
@@ -285,7 +289,7 @@ describe("restauration et purge concurrentes", () => {
       }
       // purge = ligne disparue ; restauration = deleted_at null : jamais les deux.
       expect(restored === "restored" && remaining.length === 0).toBe(false);
-      expect(summary.purged <= 1).toBe(true);
+      expect(summary.purged).toBeLessThanOrEqual(pendingBefore.length);
     }
   });
 });

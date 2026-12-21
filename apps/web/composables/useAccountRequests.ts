@@ -12,6 +12,15 @@ interface FetchErrorLike {
   status?: number
   statusCode?: number
   response?: { status?: number }
+  data?: unknown
+}
+
+// Lit le statut HTTP et le corps d'une erreur de $fetch sans dépendre de sa forme
+// exacte (ofetch pose status, Nuxt statusCode, certaines versions response.status).
+export function readFetchError(err: unknown): { status: number | undefined; data: Record<string, unknown> } {
+  const e = (err ?? {}) as FetchErrorLike
+  const data = e.data !== null && typeof e.data === 'object' ? (e.data as Record<string, unknown>) : {}
+  return { status: e.status ?? e.statusCode ?? e.response?.status, data }
 }
 
 // Un échec sans statut HTTP vient du réseau (serveur injoignable, CORS, coupure).
@@ -20,8 +29,7 @@ interface FetchErrorLike {
 // validation Zod avant d'atteindre le service). Le mot de passe est validé côté
 // client avec les mêmes bornes, donc un 400 de validation ne vient pas de lui.
 export function classifyAccountError(err: unknown): AccountRequestFailure {
-  const e = (err ?? {}) as FetchErrorLike
-  const status = e.status ?? e.statusCode ?? e.response?.status
+  const { status } = readFetchError(err)
   if (status === undefined) return 'network'
   if (status === 429) return 'rateLimited'
   if (status === 400) return 'invalidToken'

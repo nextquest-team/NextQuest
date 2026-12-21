@@ -47,9 +47,9 @@ export function useAccountDeletion() {
       // Sessions et jetons sont révoqués côté API : on oublie la session locale.
       store.clearAuth()
       await navigateTo({ path: '/auth/login', query: { deleted: result.purgeAfter } })
-    } catch (err: any) {
-      const status = err?.status ?? err?.statusCode ?? err?.response?.status
-      if (status === 403 && err?.data?.error === 'invalidConfirmation') {
+    } catch (err) {
+      const { status, data } = readFetchError(err)
+      if (status === 403 && data.error === 'invalidConfirmation') {
         fieldError.value = usesPassword.value
           ? 'account.deletion.wrongPassword'
           : 'account.deletion.wrongUsername'

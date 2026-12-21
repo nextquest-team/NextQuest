@@ -133,8 +133,8 @@ export const useAuth = () => {
       pendingDeletion.value = null
       await router.push('/dashboard')
       return true
-    } catch (err: any) {
-      const status = err?.status ?? err?.statusCode
+    } catch (err) {
+      const { status } = readFetchError(err)
       if (status === 401) restoreError.value = translate('account.pending.expired')
       else if (status === 410) restoreError.value = translate('account.pending.gone')
       else if (status === 429) restoreError.value = translate('account.errors.rateLimited')

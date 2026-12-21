@@ -20,6 +20,7 @@ const fakeUser = {
   bio: null,
   visibility: 'public' as const,
   emailVerified: false,
+  hasPassword: true,
   onboardingCompleted: false,
   createdAt: new Date().toISOString(),
 }

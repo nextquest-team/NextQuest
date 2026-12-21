@@ -76,6 +76,7 @@ Enum consent_type_enum {
   privacy_policy
   data_processing
   marketing
+  external_account_link [note: 'Liaison d"un compte PSN ou Xbox par une voie non officielle : on garde un refresh token chiffre. Valeur non retirable']
 }
 
 Enum report_status_enum {
@@ -309,6 +310,7 @@ Table connected_services {
   refresh_token_encrypted text [note: 'Chiffre AES-256-GCM -- pas en clair en BDD']
   encryption_key_version int [default: 1, note: 'Version de la cle. Permet rotation sans re-chiffrement immediat']
   token_expires_at timestamptz
+  refresh_expires_at timestamptz [note: 'Fin de validite du refresh token : sert a prevenir le joueur avant la reconnexion forcee. NULL = service sans refresh token']
   last_synced_at timestamptz [note: 'Derniere synchro REUSSIE : c"est la date affichee au joueur']
   last_sync_status sync_status_enum [note: 'Resultat du dernier essai. NULL = jamais synchronise']
   last_sync_error varchar(500) [note: 'Message lisible par le joueur, tronque a 500 caracteres. Jamais de trace technique ni de jeton']
@@ -318,6 +320,7 @@ Table connected_services {
 
   indexes {
     (user_id, service_id) [unique]
+    (service_id, external_user_id) [unique, note: 'Un compte externe ne se lie qu"a un seul utilisateur. Conflit = 409 sans dire a qui il est lie']
   }
 }
 

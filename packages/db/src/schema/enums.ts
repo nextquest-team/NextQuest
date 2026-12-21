@@ -54,6 +54,9 @@ export const consentTypeEnum = pgEnum("consent_type_enum", [
   "privacy_policy",
   "data_processing",
   "marketing",
+  // Liaison d'un compte externe non officiel (PSN, Xbox) : le joueur accepte qu'on
+  // garde un jeton de renouvellement chiffre. Valeur non retirable une fois migree.
+  "external_account_link",
 ]);
 
 export const reportStatusEnum = pgEnum("report_status_enum", [

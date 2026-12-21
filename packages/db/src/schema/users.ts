@@ -167,6 +167,9 @@ export const connectedServices = pgTable(
       .notNull()
       .default(1),
     tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
+    // Fin de validite du refresh token : passee cette date, le joueur doit se
+    // reconnecter. Sert a le prevenir avant. Null = service sans refresh token.
+    refreshExpiresAt: timestamp("refresh_expires_at", { withTimezone: true }),
     // Derniere synchro REUSSIE : c'est la date affichee au joueur.
     lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
     // Null = jamais synchronise.
@@ -183,5 +186,12 @@ export const connectedServices = pgTable(
       () => new Date(),
     ),
   },
-  (t) => [unique().on(t.userId, t.serviceId)],
+  (t) => [
+    unique().on(t.userId, t.serviceId),
+    // Un compte externe ne se lie qu'a un seul utilisateur NextQuest.
+    unique("connected_services_service_id_external_user_id_unique").on(
+      t.serviceId,
+      t.externalUserId,
+    ),
+  ],
 );

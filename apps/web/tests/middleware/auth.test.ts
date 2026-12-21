@@ -37,6 +37,16 @@ describe('middleware/auth.global', () => {
     }
   })
 
+  it('session initialisée et visiteur déconnecté : les liens reçus par email restent ouverts', () => {
+    // Le lien de validation ou de réinitialisation s'ouvre souvent sur un autre
+    // appareil, sans session : le renvoyer vers la connexion perdrait le jeton.
+    useAuthStore().setInitialized()
+    for (const path of ['/auth/verify-email', '/auth/reset-password']) {
+      const result = (authMiddleware as (to: { path: string }, from: object) => unknown)({ path }, {})
+      expect(result, path).toBeUndefined()
+    }
+  })
+
   it('redirige vers /auth/login si route privée et non authentifié', () => {
     const store = useAuthStore()
     store.setInitialized()

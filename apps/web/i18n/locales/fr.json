@@ -309,7 +309,7 @@
       "sent": "Si cette adresse correspond à un compte non validé, un nouveau lien vient de partir."
     },
     "banner": {
-      "text": "Ton adresse email n'est pas encore validée. Ouvre le lien reçu par email pour la confirmer.",
+      "text": "Ton adresse email n'est pas encore validée. Ouvre le lien envoyé par email pour la confirmer.",
       "resend": "Renvoyer l'email",
       "wait": "Renvoyer dans {s} s",
       "sent": "Email envoyé à {email}.",

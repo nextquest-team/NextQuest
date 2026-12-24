@@ -387,8 +387,7 @@ export async function authRoutes(app: FastifyInstance) {
 
   // Limites par IP en config.rateLimit et non en preHandler app.rateLimit : le
   // plugin est enregistre en mode global, et un hook de route est alors ignore
-  // quand le hook global est deja passe (rateLimitRan). Le preHandler de
-  // /auth/login n'impose donc, en pratique, que la limite globale.
+  // quand le hook global est deja passe (rateLimitRan).
   const NEUTRAL_MESSAGE = {
     message: "Si cette adresse correspond a un compte, un email vient d'etre envoye.",
   };

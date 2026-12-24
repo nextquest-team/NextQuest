@@ -346,6 +346,8 @@
 
 **OAuth** -- Microsoft n'est jamais considere verifie (faille nOAuth : `mail` et `userPrincipalName` ne prouvent rien en multi-tenant), Google l'est si `verified_email` vaut `true`. Un profil n'est lie par email a un compte local, ou ne recoit un restore token, que si l'email est verifie des deux cotes, sinon `error=account_exists`. La migration 0015 repasse en non verifies les comptes Microsoft existants. Toutes les erreurs du callback redirigent vers `/auth/callback`, et lier un provider a un compte en grace est refuse en 403 (#118).
 
+**Secret JWT obligatoire en production** -- Le repli de developpement est lisible dans le depot. L'API refuse de demarrer en production si `JWT_SECRET` est absent ou egal a la valeur d'exemple.
+
 **Limites assumees** -- Le mot-cle (pseudo) n'est pas une re-authentification : la securite d'une suppression sans mot de passe vient de l'email de demande et de la grace de 30 jours. Si Redis est en panne, les jetons d'acces deja emis restent acceptes 15 min au plus. Les emails sont compares a la casse pres.
 
 **Plateformes externes : etude de faisabilite** -- PSN n'a pas d'API officielle : import via la librairie communautaire `psn-api` (jeton colle par le joueur, consentement explicite, seul le refresh token est garde, chiffre). Xbox : connexion Microsoft officielle, a confirmer par un essai. Epic et Nintendo : aucune API ouverte, seulement de la retro-ingenierie, donc ajout manuel par la recherche IGDB.

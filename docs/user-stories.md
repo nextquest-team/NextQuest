@@ -96,7 +96,7 @@ Permettre à chacun de créer un compte protégé, d'y accéder facilement et d'
 - **Écran** : à maquetter
 - **Critères d'acceptation** :
   - Un email contenant un lien de validation est envoyé juste après l'inscription.
-  - Cliquer sur le lien marque l'adresse comme validée et affiche un message de confirmation.
+  - Le lien ouvre une page avec un bouton « Valider mon adresse » : le clic sur ce bouton marque l'adresse comme validée et affiche un message de confirmation (ouvrir le lien seul ne valide rien, car les antivirus et messageries ouvrent les liens automatiquement).
   - Un lien expiré ou déjà utilisé affiche une erreur et propose de renvoyer un email.
   - Tant que l'adresse n'est pas validée, un bandeau le rappelle au joueur.
 

@@ -2,6 +2,7 @@
   <NavbarDesktop class="nq-sidebar" />
   <NavbarMobile class="nq-bottom-nav" />
   <main class="nq-main">
+    <AccountEmailVerificationBanner />
     <slot />
   </main>
 </template>

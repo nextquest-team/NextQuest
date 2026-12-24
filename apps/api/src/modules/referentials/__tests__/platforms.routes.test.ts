@@ -7,6 +7,7 @@ import { registerJwt } from "../../../plugins/jwt.js";
 import { registerErrorHandler } from "../../../lib/error-handler.js";
 import { registerSwagger } from "../../../plugins/swagger.js";
 import { platformsRoutes } from "../platforms.routes.js";
+import { signAccessToken } from "../../../lib/access-token.js";
 
 // Codes dedies a ce test : "platforms" est un referentiel partage (donnees reelles
 // deja presentes en base dev, referencees par user_games en ON DELETE RESTRICT).
@@ -64,7 +65,7 @@ describe("GET /api/platforms", () => {
         iconUrl: "https://example.com/pc.png",
       },
     ]);
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/platforms",

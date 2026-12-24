@@ -27,6 +27,7 @@ describe('useAuthStore', () => {
       locale: 'fr' as const,
       visibility: 'public' as const,
       emailVerified: false,
+      hasPassword: true,
       onboardingCompleted: false,
       createdAt: new Date().toISOString(),
     }
@@ -51,6 +52,7 @@ describe('useAuthStore', () => {
         locale: 'fr' as const,
         visibility: 'public' as const,
         emailVerified: false,
+        hasPassword: true,
         onboardingCompleted: false,
         createdAt: new Date().toISOString(),
       },

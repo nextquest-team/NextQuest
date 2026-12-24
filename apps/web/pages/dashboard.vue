@@ -21,6 +21,8 @@ onMounted(() => {
 </script>
 
 <template>
+  <!-- La mise en page « plain » ne porte pas le bandeau, or c'est la première page vue après l'inscription. -->
+  <AccountEmailVerificationBanner />
   <DashboardMobile
     v-if="mobile"
     :username="username"

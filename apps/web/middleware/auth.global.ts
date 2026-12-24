@@ -2,7 +2,7 @@
 // Les visiteurs non connectés ne peuvent accéder qu'aux routes publiques :
 //   - / (landing)
 //   - /auth/login, /auth/register
-//   - /auth/forgot-password
+//   - /auth/forgot-password, /auth/reset-password, /auth/verify-email (liens reçus par email)
 //   - /auth/callback (atterrissage OAuth)
 // Toute autre route redirige vers /auth/login.
 
@@ -11,6 +11,8 @@ const PUBLIC_ROUTES = new Set<string>([
   '/auth/login',
   '/auth/register',
   '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/verify-email',
   '/auth/callback',
 ])
 

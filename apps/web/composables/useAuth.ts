@@ -11,6 +11,27 @@ interface OAuthInitResponse {
 
 type OAuthProvider = 'google' | 'microsoft'
 
+// Compte en grâce de suppression : le login (403) ou le callback OAuth fournit un
+// jeton court qui permet de l'annuler. Le callback ne donne pas la date de purge.
+export interface PendingDeletion {
+  restoreToken: string
+  purgeAfter: string | null
+}
+
+// Codes d'erreur que l'API place dans la redirection OAuth (/auth/callback?error=).
+const OAUTH_ERROR_KEYS: Record<string, string> = {
+  oauth_denied: 'account.oauth.denied',
+  invalid_state: 'account.oauth.invalidState',
+  missing_params: 'account.oauth.missingParams',
+  oauth_failed: 'account.oauth.failed',
+  account_exists: 'account.oauth.accountExists',
+  missing_token: 'account.oauth.missingToken',
+}
+
+export function oauthErrorKey(code: string | undefined): string {
+  return (code && OAUTH_ERROR_KEYS[code]) || 'account.oauth.generic'
+}
+
 export const useAuth = () => {
   const store = useAuthStore()
   const config = useRuntimeConfig()
@@ -19,10 +40,19 @@ export const useAuth = () => {
 
   const isLoading = ref(false)
   const error = ref<string | null>(null)
+  const pendingDeletion = ref<PendingDeletion | null>(null)
+  const restoreError = ref<string | null>(null)
+  const isRestoring = ref(false)
+
+  // Hors composant (plugin, tests) l'instance i18n peut manquer : on rend la clé.
+  const nuxtApp = useNuxtApp()
+  const translate = (key: string) => (nuxtApp.$i18n ? nuxtApp.$i18n.t(key) : key)
 
   async function login(email: string, password: string) {
     isLoading.value = true
     error.value = null
+    pendingDeletion.value = null
+    restoreError.value = null
     try {
       const data = await $fetch<AuthResponse>(`${apiBase}/api/auth/login`, {
         method: 'POST',
@@ -32,7 +62,14 @@ export const useAuth = () => {
       store.setAuth(data.user, data.accessToken)
       await router.push('/dashboard')
     } catch (err: any) {
-      error.value = err.data?.error ?? 'Email ou mot de passe incorrect'
+      if (err.status === 403 && err.data?.error === 'accountPendingDeletion') {
+        pendingDeletion.value = {
+          restoreToken: err.data.restoreToken,
+          purgeAfter: err.data.purgeAfter ?? null,
+        }
+      } else {
+        error.value = err.data?.error ?? 'Email ou mot de passe incorrect'
+      }
       throw err
     } finally {
       isLoading.value = false
@@ -76,6 +113,43 @@ export const useAuth = () => {
       store.clearAuth()
       await router.push('/')
     }
+  }
+
+  // Annule la suppression en cours et ouvre la session (POST /auth/restore).
+  // 401 : le jeton de restauration (15 min) a expiré, il faut se reconnecter.
+  // 410 : la grâce est finie ou le compte a déjà été restauré.
+  async function restoreAccount(): Promise<boolean> {
+    const pending = pendingDeletion.value
+    if (!pending) return false
+    isRestoring.value = true
+    restoreError.value = null
+    try {
+      const data = await $fetch<AuthResponse>(`${apiBase}/api/auth/restore`, {
+        method: 'POST',
+        body: { restoreToken: pending.restoreToken },
+        credentials: 'include',
+      })
+      store.setAuth(data.user, data.accessToken)
+      pendingDeletion.value = null
+      await router.push('/dashboard')
+      return true
+    } catch (err) {
+      const { status } = readFetchError(err)
+      if (status === 401) restoreError.value = translate('account.pending.expired')
+      else if (status === 410) restoreError.value = translate('account.pending.gone')
+      else if (status === 429) restoreError.value = translate('account.errors.rateLimited')
+      else if (status === undefined) restoreError.value = translate('account.errors.network')
+      else restoreError.value = translate('account.errors.unknown')
+      return false
+    } finally {
+      isRestoring.value = false
+    }
+  }
+
+  // Le callback OAuth plein écran (popup bloquée) transmet son jeton de restauration ici.
+  function setPendingDeletion(value: PendingDeletion | null) {
+    pendingDeletion.value = value
+    restoreError.value = null
   }
 
   // Appelé au chargement de l'app pour restaurer la session depuis le cookie httpOnly
@@ -132,6 +206,8 @@ export const useAuth = () => {
   async function loginWithOAuth(provider: OAuthProvider) {
     isLoading.value = true
     error.value = null
+    pendingDeletion.value = null
+    restoreError.value = null
 
     let data: OAuthInitResponse
     try {
@@ -176,8 +252,11 @@ export const useAuth = () => {
         await router.push('/dashboard')
       } else if (msg.type === 'nq-oauth-error') {
         window.removeEventListener('message', onMessage)
-        const label = provider === 'google' ? 'Google' : 'Microsoft'
-        error.value = msg.message ?? `Connexion ${label} échouée`
+        if (msg.code === 'account_pending_deletion' && typeof msg.restoreToken === 'string') {
+          pendingDeletion.value = { restoreToken: msg.restoreToken, purgeAfter: null }
+        } else {
+          error.value = translate(oauthErrorKey(typeof msg.code === 'string' ? msg.code : undefined))
+        }
         isLoading.value = false
       }
     }
@@ -198,6 +277,9 @@ export const useAuth = () => {
     isAuthenticated: computed(() => store.isAuthenticated),
     isLoading: readonly(isLoading),
     error: readonly(error),
+    pendingDeletion: readonly(pendingDeletion),
+    restoreError: readonly(restoreError),
+    isRestoring: readonly(isRestoring),
     login,
     register,
     logout,
@@ -205,5 +287,7 @@ export const useAuth = () => {
     fetchMe,
     fetchProfile,
     loginWithOAuth,
+    restoreAccount,
+    setPendingDeletion,
   }
 }

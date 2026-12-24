@@ -227,7 +227,7 @@ Table users {
   onboarding_completed boolean [default: false, not null, note: 'Flag pilote par le tour guide front Vue. Mis a true via POST /api/users/me/onboarding/complete une fois le tour termine. Tous les nouveaux users sont a false. Le back ne connait pas les etapes UX du tour, juste cet etat binaire.']
   failed_login_attempts int [default: 0, note: 'CHECK (>= 0). Reset a 0 apres login reussi']
   locked_until timestamptz [note: 'Verrouillage apres 5 tentatives echouees']
-  deleted_at timestamptz [note: 'Soft delete RGPD. Anonymiser : email, username, display_name, bio, avatar_url, country, birthdate, favorite_platform, social_links']
+  deleted_at timestamptz [note: 'Soft delete RGPD : grace de 30 jours (ACCOUNT_PURGE_GRACE_DAYS) SANS anonymisation, donnees intactes mais invisibles (guards is null). Restauration self-service via login 403 + POST /auth/restore. Purge definitive par cron quotidien : purgeUserStorage (bucket) PUIS DELETE cascade. Trace conservee dans gdpr_requests (user_id SET NULL).']
   created_at timestamptz [default: `now()`]
   updated_at timestamptz
 }
@@ -273,21 +273,27 @@ Table sessions {
   }
 }
 
-// Tokens a usage unique (verification email, reset password)
-// A la creation d un nouveau token, invalider tous les tokens existants du meme (user_id, type)
+// Tokens a usage unique (verification email : 24 h, reset password : 30 min)
+// Jeton opaque de 256 bits envoye par email ; seul son SHA-256 est stocke.
+// Un nouveau lien remplace l ancien (index unique partiel + INSERT ON CONFLICT).
+// Consommation : UPDATE conditionnel (used_at IS NULL, non expire, email identique
+// a celui du compte) dans la meme transaction que son effet. Ordre des verrous
+// partout : users, puis verification_tokens, puis sessions.
 Table verification_tokens {
   id uuid [pk]
-  user_id uuid [ref: > users.id, not null]
+  user_id uuid [ref: > users.id, not null, note: 'ON DELETE CASCADE : un jeton sans compte n a aucun sens, la purge RGPD l efface']
   type verification_token_type_enum [not null]
   token_hash varchar(128) [not null, note: 'SHA-256 du token -- jamais le token brut']
-  attempts int [default: 0, note: 'CHECK (>= 0). Invalider apres 5 tentatives']
+  email varchar(255) [not null, note: 'Adresse a laquelle le lien a ete envoye. Doit egaler users.email a la consommation']
+  attempts int [default: 0, note: 'Inutilise : jetons de 256 bits, pas de bruteforce possible']
   expires_at timestamptz [not null]
-  used_at timestamptz [note: 'Non-null = token deja utilise']
+  used_at timestamptz [note: 'Non-null = plus utilisable : consomme ou remplace par un jeton plus recent']
   created_at timestamptz [default: `now()`]
 
   indexes {
     (token_hash) [unique]
-    (user_id, type) [note: 'Max 3 tokens actifs par type par user. Delai min 60s entre creations']
+    (user_id, type) [note: 'Recherche des jetons d un user par type']
+    (user_id, type) [unique, name: 'uq_verification_tokens_active', note: 'Partiel : WHERE used_at IS NULL. Un seul jeton actif par type ; ON CONFLICT remplace l ancien']
   }
 }
 
@@ -339,7 +345,7 @@ Table games {
   igdb_rating_count int [note: 'Nombre de votes IGDB. Seuil minimum pour la reco (#58) : eviter de recommander sur note en base faible']
   igdb_hypes int [note: 'Nombre d anticipations IGDB (follows pre-sortie). Signal de popularite pour les jeux pas encore notes, exploite par la reco (#58). Rafraichi quotidiennement par le cron de refresh des sorties (in-process, verrou Redis, cf. release-refresh.scheduler)']
   is_custom boolean [default: false]
-  created_by uuid [ref: > users.id, note: 'Createur du jeu custom. Seul created_by peut modifier un jeu is_custom=true']
+  created_by uuid [ref: > users.id, note: 'Createur du jeu custom. Seul created_by peut modifier un jeu is_custom=true. SET NULL par la FK, mais la purge du compte SUPPRIME ses jeux custom (is_custom et created_by = user) : donnee personnelle, collections en cascade. Les jeux du catalogue gardent leur created_by a NULL.']
   visibility visibility_enum [default: 'private', note: 'Visibilite des jeux custom uniquement']
   last_synced_at timestamptz
   created_at timestamptz [default: `now()`]
@@ -566,7 +572,7 @@ Table conversation_members {
 Table messages {
   id uuid [pk]
   conversation_id uuid [ref: > conversations.id, not null]
-  sender_id uuid [ref: > users.id, note: 'SET NULL a la suppression du user -- message conserve anonymise']
+  sender_id uuid [ref: > users.id, note: 'SET NULL a la purge du user -- message conserve, auteur anonymise. Regle d affichage (cle i18n common.deletedUser, Utilisateur supprime) : afficher cette mention quand sender_id est NULL ET quand l expediteur a un deleted_at non nul (compte en grace de suppression, pas encore purge). Aucune API de messagerie n existe encore : le futur module applique cette regle.']
   content text [not null, note: 'CHECK (length(content) <= 5000)']
   deleted_at timestamptz [note: 'Soft delete -- reste en BDD mais pas affiche']
   created_at timestamptz [default: `now()`]
@@ -712,6 +718,11 @@ Table user_consents {
 }
 
 // Suivi des demandes d'exercice de droits RGPD (articles 15 a 22)
+// Flow erasure (suppression de compte) : ligne inseree en 'pending' des le
+// soft delete (DELETE /users/me), passee a 'completed' par le cron de purge
+// juste avant le DELETE FROM users, ou 'rejected' si l'utilisateur restaure
+// son compte pendant la grace (POST /auth/restore). user_id passe a SET NULL
+// au hard delete : la ligne reste comme trace anonyme de la demande traitee.
 Table gdpr_requests {
   id uuid [pk]
   user_id uuid [ref: > users.id, note: 'Nullable -- SET NULL a la suppression, preuve conservee']
@@ -773,7 +784,7 @@ Table reports {
 //
 // SET NULL (contributions publiques / traces d'audit) :
 //   messages.sender_id            -> SET NULL
-//   games.created_by              -> SET NULL
+//   games.created_by              -> SET NULL (sauf jeux custom : supprimes par la purge, voir games)
 //   audit_logs.user_id            -> SET NULL
 //   gdpr_requests.user_id         -> SET NULL
 //   gdpr_requests.processed_by   -> SET NULL
@@ -845,6 +856,8 @@ Table reports {
 //
 // STOCKAGE OBJET (avatars) : les fichiers uploades vivent dans un bucket
 // S3-compatible (MinIO en dev), HORS du perimetre des cascades Postgres.
-// Le hard delete RGPD d'un user DOIT appeler purgeUserStorage(userId)
-// (apps/api/src/lib/storage.ts) AVANT le DELETE FROM users. C'est la seule
-// exception a la regle "un DELETE users suffit, la BDD purge tout".
+// Le hard delete (purge.service.ts) appelle purgeUserStorage AVANT le
+// DELETE -- promesse tenue. Si le storage est injoignable, le compte est
+// saute (pas de purge BDD sans purge bucket) et retente au prochain cron.
+// C'est la seule exception a la regle "un DELETE users suffit, la BDD
+// purge tout".

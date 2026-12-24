@@ -41,6 +41,7 @@ export const googleProvider: OAuthProvider = {
     const data = (await response.json()) as {
       id: string;
       email: string;
+      verified_email?: boolean;
       name?: string;
       picture?: string;
     };
@@ -48,6 +49,8 @@ export const googleProvider: OAuthProvider = {
     return {
       providerId: data.id,
       email: data.email,
+      // Strictement true : un champ absent ou "true" en chaine ne prouve rien.
+      emailVerified: data.verified_email === true,
       displayName: data.name ?? null,
       avatarUrl: data.picture ?? null,
     };

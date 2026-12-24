@@ -14,6 +14,7 @@ import { enqueueIgdbEnrich } from "../../../lib/jobs/igdb-enrich.queue.js";
 import { markEnrichDone, markEnrichStart } from "../../games/igdb/enrich-progress.js";
 import { requireAuth, userIdOf } from "../../../lib/guards.js";
 import { errorResponses } from "../../../lib/openapi.js";
+import { webAppUrl } from "../../../lib/web-links.js";
 import {
   steamLinkSchema,
   steamStatusSchema,
@@ -25,7 +26,6 @@ import {
 // URL publique de l'API (joignable par le browser) pour realm + return_to OpenID.
 const CALLBACK_BASE =
   process.env.OAUTH_CALLBACK_BASE_URL ?? "http://localhost:3000";
-const FRONTEND_URL = process.env.OAUTH_REDIRECT_URL ?? "http://localhost:3001";
 const STATE_SCOPE = "steam_link";
 
 export async function steamRoutes(app: FastifyInstance) {
@@ -108,7 +108,7 @@ export async function steamRoutes(app: FastifyInstance) {
       );
 
       return reply.redirect(
-        `${FRONTEND_URL}/game-list?steam=linked&first=${result.isFirstLink ? 1 : 0}`,
+        `${webAppUrl()}/game-list?steam=linked&first=${result.isFirstLink ? 1 : 0}`,
       );
     },
   );

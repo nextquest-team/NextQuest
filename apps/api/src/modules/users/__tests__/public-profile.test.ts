@@ -8,6 +8,7 @@ import { registerErrorHandler } from "../../../lib/error-handler.js";
 import { registerSwagger } from "../../../plugins/swagger.js";
 import { publicProfileRoutes } from "../public-profile.routes.js";
 import { canViewProfile, type ProfileRelation } from "../public-profile.service.js";
+import { signAccessToken } from "../../../lib/access-token.js";
 
 // PRO-01 : la visibilite choisie par le joueur s'applique quand un autre joueur
 // lit son profil. Profil non visible = 404, comme un compte inexistant.
@@ -45,7 +46,7 @@ async function read(app: Awaited<ReturnType<typeof buildApp>>, viewerId: string,
   return app.inject({
     method: "GET",
     url: `/api/users/${ownerId}`,
-    headers: { authorization: `Bearer ${app.jwt.sign({ sub: viewerId })}` },
+    headers: { authorization: `Bearer ${signAccessToken(app, { id: viewerId, role: "user" })}` },
   });
 }
 

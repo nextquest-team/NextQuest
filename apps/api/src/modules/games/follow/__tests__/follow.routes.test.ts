@@ -8,6 +8,7 @@ import { registerRateLimit } from "../../../../plugins/rate-limit.js";
 import { registerErrorHandler } from "../../../../lib/error-handler.js";
 import { registerSwagger } from "../../../../plugins/swagger.js";
 import { followRoutes } from "../follow.routes.js";
+import { signAccessToken } from "../../../../lib/access-token.js";
 
 const TEST_EMAIL = "follow-route@test.com";
 const TEST_IGDB_ID = 123456789;
@@ -72,7 +73,7 @@ describe("follow routes", () => {
     const app = await buildApp();
     const userId = await seedUser();
     await seedGameInCatalog(); // insere games avec igdbId TEST_IGDB_ID -> hydratation no-op
-    const token = app.jwt.sign({ sub: userId, role: "user" }, { expiresIn: "5m" });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const auth = { authorization: `Bearer ${token}` };
 
     const post = await app.inject({ method: "POST", url: `/api/games/${TEST_IGDB_ID}/follow`, headers: auth });
@@ -93,7 +94,7 @@ describe("follow routes", () => {
   it("400 si igdbId non numerique", async () => {
     const app = await buildApp();
     const userId = await seedUser();
-    const token = app.jwt.sign({ sub: userId, role: "user" }, { expiresIn: "5m" });
+    const token = signAccessToken(app, { id: userId, role: "user" });
     const res = await app.inject({
       method: "POST",
       url: "/api/games/abc/follow",

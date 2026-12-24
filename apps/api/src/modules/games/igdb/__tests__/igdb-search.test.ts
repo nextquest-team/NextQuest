@@ -11,6 +11,7 @@ import { registerSwagger } from "../../../../plugins/swagger.js";
 import { igdbRoutes } from "../igdb.routes.js";
 import * as service from "../igdb.service.js";
 import * as discovery from "../igdb.discovery.service.js";
+import { signAccessToken } from "../../../../lib/access-token.js";
 
 const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
 const err = (status: number) => ({ ok: false, status, json: async () => ({}) });
@@ -611,7 +612,7 @@ describe("GET /api/games/igdb/search", () => {
 
   it("200 avec q, appelle le service avec la query, le user et le defaut limit=18", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/igdb/search?q=halo",
@@ -625,7 +626,7 @@ describe("GET /api/games/igdb/search", () => {
 
   it("passe le limit custom au service", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/igdb/search?q=halo&limit=5",
@@ -637,7 +638,7 @@ describe("GET /api/games/igdb/search", () => {
 
   it("passe scope=upcoming au service", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/igdb/search?q=halo&scope=upcoming",
@@ -649,7 +650,7 @@ describe("GET /api/games/igdb/search", () => {
 
   it("400 si scope a une valeur inconnue", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/igdb/search?q=halo&scope=released",
@@ -661,7 +662,7 @@ describe("GET /api/games/igdb/search", () => {
 
   it("400 si q manquant", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/igdb/search",
@@ -673,7 +674,7 @@ describe("GET /api/games/igdb/search", () => {
 
   it("400 si limit hors bornes", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/igdb/search?q=halo&limit=100",
@@ -686,7 +687,7 @@ describe("GET /api/games/igdb/search", () => {
   it("502 si IGDB est indisponible", async () => {
     searchSpy.mockRejectedValueOnce(new Error("IGDB games a repondu HTTP 500"));
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u", role: "user" });
+    const token = signAccessToken(app, { id: "u", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games/igdb/search?q=halo",

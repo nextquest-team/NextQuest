@@ -20,6 +20,7 @@ const fakeUser = {
   bio: null as string | null,
   visibility: 'public' as const,
   emailVerified: false,
+  hasPassword: true,
   onboardingCompleted: false,
   createdAt: new Date().toISOString(),
 }
@@ -59,6 +60,8 @@ const stubs = {
   ClientOnly: { template: '<slot />' },
   UiPageHeader: { template: '<div><slot /></div>' },
   UiBackButton: { template: '<button v-bind="$attrs"><slot /></button>', props: ['to'] },
+  // La section de suppression monte un v-dialog Vuetify ; elle a ses propres tests.
+  AccountDeleteAccountSection: { template: '<section data-testid="delete-account-section" />' },
 }
 
 // ──────────────────────────────────────────────────────────

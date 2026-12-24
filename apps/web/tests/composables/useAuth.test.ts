@@ -58,6 +58,7 @@ const fakeUser = {
   bio: null,
   visibility: 'public' as const,
   emailVerified: false,
+  hasPassword: true,
   onboardingCompleted: false,
   createdAt: new Date().toISOString(),
 }
@@ -245,5 +246,88 @@ describe('useAuth', () => {
 
     expect(result).toBeNull()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  // ── Compte en grâce de suppression ─────────────────────
+  describe('compte en grâce de suppression', () => {
+    const t = (key: string) => {
+      const i18n = useNuxtApp().$i18n
+      return i18n ? i18n.t(key) : key
+    }
+
+    function apiError(status: number, data?: Record<string, unknown>) {
+      return Object.assign(new Error(`HTTP ${status}`), { status, data })
+    }
+
+    it('login 403 accountPendingDeletion expose le jeton de restauration, sans message d\'erreur', async () => {
+      stubFetch(vi.fn().mockRejectedValue(apiError(403, {
+        error: 'accountPendingDeletion',
+        restoreToken: 'rt-123',
+        purgeAfter: '2027-01-20T10:00:00.000Z',
+      })))
+      const { login, error, pendingDeletion } = useAuth()
+      await expect(login('lo@test.fr', 'motdepasse1')).rejects.toThrow()
+      expect(pendingDeletion.value).toEqual({ restoreToken: 'rt-123', purgeAfter: '2027-01-20T10:00:00.000Z' })
+      expect(error.value).toBeNull()
+      expect(useAuthStore().isAuthenticated).toBe(false)
+    })
+
+    it('restoreAccount envoie le jeton, ouvre la session et mène au tableau de bord', async () => {
+      const fetchMock = vi.fn()
+        .mockRejectedValueOnce(apiError(403, { error: 'accountPendingDeletion', restoreToken: 'rt-123', purgeAfter: null }))
+        .mockResolvedValueOnce({ user: fakeUser, accessToken: 'jwt-restaure' })
+      stubFetch(fetchMock)
+      const { login, restoreAccount, pendingDeletion } = useAuth()
+      await login('lo@test.fr', 'motdepasse1').catch(() => {})
+
+      await expect(restoreAccount()).resolves.toBe(true)
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        expect.stringMatching(/\/api\/auth\/restore$/),
+        expect.objectContaining({ method: 'POST', body: { restoreToken: 'rt-123' } }),
+      )
+      expect(useAuthStore().accessToken).toBe('jwt-restaure')
+      expect(pendingDeletion.value).toBeNull()
+      expect(pushMock).toHaveBeenCalledWith('/dashboard')
+    })
+
+    it.each([
+      [401, 'account.pending.expired'],
+      [410, 'account.pending.gone'],
+    ])('restoreAccount %i affiche %s et n\'ouvre pas de session', async (status, cle) => {
+      stubFetch(vi.fn()
+        .mockRejectedValueOnce(apiError(403, { error: 'accountPendingDeletion', restoreToken: 'rt-123' }))
+        .mockRejectedValueOnce(apiError(status)))
+      const { login, restoreAccount, restoreError } = useAuth()
+      await login('lo@test.fr', 'motdepasse1').catch(() => {})
+
+      await expect(restoreAccount()).resolves.toBe(false)
+      expect(restoreError.value).toBe(t(cle))
+      expect(useAuthStore().isAuthenticated).toBe(false)
+    })
+
+    async function oauthMessage(data: Record<string, unknown>) {
+      stubFetch(vi.fn().mockResolvedValue({ url: 'https://accounts.google.com/o/oauth2/v2/auth' }))
+      vi.stubGlobal('open', vi.fn().mockReturnValue({ closed: false, close: vi.fn() }))
+      const auth = useAuth()
+      await auth.loginWithOAuth('google')
+      window.dispatchEvent(new MessageEvent('message', { origin: window.location.origin, data }))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      return auth
+    }
+
+    it('OAuth account_pending_deletion avec jeton ouvre le panneau de restauration', async () => {
+      const { pendingDeletion, error } = await oauthMessage({
+        type: 'nq-oauth-error', code: 'account_pending_deletion', restoreToken: 'rt-oauth',
+      })
+      expect(pendingDeletion.value).toEqual({ restoreToken: 'rt-oauth', purgeAfter: null })
+      expect(error.value).toBeNull()
+    })
+
+    it('OAuth account_exists affiche son message dédié, pas le message générique', async () => {
+      const { error, pendingDeletion } = await oauthMessage({ type: 'nq-oauth-error', code: 'account_exists' })
+      expect(error.value).toBe(t('account.oauth.accountExists'))
+      expect(error.value).not.toBe(t('account.oauth.generic'))
+      expect(pendingDeletion.value).toBeNull()
+    })
   })
 })

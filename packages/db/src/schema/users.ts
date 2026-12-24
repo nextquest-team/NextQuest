@@ -9,8 +9,10 @@ import {
   date,
   jsonb,
   unique,
+  uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import {
   userRoleEnum,
   visibilityEnum,
@@ -131,9 +133,15 @@ export const verificationTokens = pgTable(
     type: verificationTokenTypeEnum("type").notNull(),
     // On stocke le hash, jamais le token en clair (meme principe que les mots de passe)
     tokenHash: varchar("token_hash", { length: 128 }).notNull(),
-    // Limite le nombre de tentatives pour eviter le bruteforce sur les tokens courts
+    // Adresse a laquelle le lien a ete envoye. La consommation exige qu'elle
+    // soit toujours celle du compte : un lien envoye a une ancienne adresse ne
+    // doit plus rien valider si l'email change un jour.
+    email: varchar("email", { length: 255 }).notNull(),
+    // Inutilise : nos jetons font 256 bits, le bruteforce n'est pas un risque.
+    // Garde pour ne pas alourdir la migration.
     attempts: integer("attempts").notNull().default(0),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    // Non null = plus utilisable : jeton consomme OU invalide par un plus recent
     usedAt: timestamp("used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -142,6 +150,11 @@ export const verificationTokens = pgTable(
   (t) => [
     unique().on(t.tokenHash),
     index("idx_verification_tokens_user_type").on(t.userId, t.type),
+    // Un seul jeton actif par (user, type) : l'emission d'un nouveau lien
+    // remplace l'ancien par INSERT ... ON CONFLICT, sans verrou applicatif.
+    uniqueIndex("uq_verification_tokens_active")
+      .on(t.userId, t.type)
+      .where(sql`${t.usedAt} is null`),
   ],
 );
 

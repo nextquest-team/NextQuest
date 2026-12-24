@@ -29,7 +29,8 @@
       "usernameMin": "Minimum 3 characters",
       "usernameMax": "Maximum 30 characters",
       "confirmRequired": "Confirmation is required",
-      "passwordMismatch": "Passwords do not match"
+      "passwordMismatch": "Passwords do not match",
+      "passwordMax": "128 characters maximum"
     }
   },
   "nav": {
@@ -267,6 +268,90 @@
     "releaseUnknown": "Unknown date"
   },
   "common": {
-    "loading": "Loading"
+    "loading": "Loading",
+    "deletedUser": "Deleted user"
+  },
+  "account": {
+    "backToLogin": "Back to sign in",
+    "errors": {
+      "rateLimited": "Too many requests in a row. Try again in a few minutes.",
+      "network": "The server is not responding. Check your connection and try again.",
+      "unknown": "Something went wrong. Try again in a moment."
+    },
+    "forgot": {
+      "intro": "Enter your account's email address: you will get a link to choose a new password.",
+      "submit": "Send me the link",
+      "sent": "If this address matches an account, a link is on its way.",
+      "sentHint": "It stays valid for 30 minutes. Check your spam folder too."
+    },
+    "reset": {
+      "title": "New password",
+      "intro": "Choose your new password, at least 8 characters.",
+      "newPassword": "New password",
+      "submit": "Save password",
+      "success": "Your password has been changed. All your devices were signed out: sign in again with the new one.",
+      "successLinks": "If your address was not verified yet, the Google or Microsoft sign-ins linked to the account were removed. They come back the next time you sign in with that service.",
+      "invalid": "This link no longer works: it has expired or was already used.",
+      "requestNew": "Request a new link"
+    },
+    "verify": {
+      "title": "Email verification",
+      "intro": "Confirm that this email address is yours.",
+      "submit": "Verify my address",
+      "success": "Your address is verified.",
+      "already": "Your address is already verified.",
+      "invalid": "This link no longer works: it has expired or was already used.",
+      "resendIntro": "Request a new link, it usually arrives within a minute.",
+      "toDashboard": "Go to the dashboard"
+    },
+    "resend": {
+      "submit": "Send a new link",
+      "sent": "If this address matches an unverified account, a new link is on its way."
+    },
+    "banner": {
+      "text": "Your email address is not verified yet. Open the link we emailed you to confirm it.",
+      "resend": "Resend the email",
+      "wait": "Resend in {s} s",
+      "sent": "Email sent to {email}.",
+      "hide": "Hide this reminder"
+    },
+    "deletion": {
+      "title": "Delete my account",
+      "summary": "Your account and data are erased after 30 days. Until then, signing in again cancels everything.",
+      "open": "Delete my account",
+      "dialogTitle": "Delete your account?",
+      "consequenceSessions": "You are signed out of all your devices.",
+      "consequenceProfile": "Your profile and list are no longer visible to other players.",
+      "consequenceGrace": "Everything is permanently erased after 30 days. Before that, just sign in again to restore the account.",
+      "passwordLabel": "Your password",
+      "usernameLabel": "Type your username: {username}",
+      "usernameRequired": "Username required",
+      "wrongPassword": "Wrong password.",
+      "wrongUsername": "That is not your username.",
+      "confirm": "Delete my account",
+      "submitting": "Deleting…",
+      "done": "Your account will be deleted on {date}. Sign in before that date to cancel."
+    },
+    "pending": {
+      "title": "Account being deleted",
+      "text": "This account will be permanently deleted on {date}.",
+      "textNoDate": "This account will soon be permanently deleted.",
+      "hint": "You can still restore it, with all your data.",
+      "restore": "Restore my account",
+      "expired": "This restore window has passed. Sign in again to get a new one.",
+      "gone": "This account can no longer be restored."
+    },
+    "oauth": {
+      "loading": "Signing in…",
+      "denied": "Sign-in cancelled.",
+      "invalidState": "The session expired. Try again.",
+      "missingParams": "The sign-in service sent an incomplete response. Try again.",
+      "failed": "The sign-in service returned an error. Try again.",
+      "missingToken": "Sign-in did not complete. Try again.",
+      "profileFailed": "Could not load your profile. Try again.",
+      "accountExists": "An account already exists with this address. Sign in with your password, or reset it if you no longer have it.",
+      "resetPassword": "Reset password",
+      "generic": "Sign-in failed. Try again."
+    }
   }
 }

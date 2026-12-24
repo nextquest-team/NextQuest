@@ -1,26 +1,24 @@
 <script setup lang="ts">
+import { oauthErrorKey } from '~/composables/useAuth'
+
 // Page d'atterrissage après un flow OAuth (Google, Microsoft).
-// L'API backend redirige ici avec ?token=<jwt> et place le refresh token
-// dans un cookie httpOnly.
+// L'API redirige ici avec ?token=<jwt> (succès, refresh token en cookie httpOnly)
+// ou ?error=<code> (et &restore_token=<jwt> pour un compte en grâce de suppression).
 //
 // Deux contextes possibles :
 // 1. Popup (cas standard) : on postMessage le résultat au parent et on ferme
-// 2. Plein écran (fallback popup bloquée) : on appelle fetchMe et on redirige
+// 2. Plein écran (fallback popup bloquée) : on termine le flow ici
 
 definePageMeta({ layout: false })
+useNoReferrer()
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const { fetchMe } = useAuth()
+const { fetchMe, pendingDeletion, restoreError, isRestoring, restoreAccount, setPendingDeletion } = useAuth()
 
-const errorMessage = ref<string | null>(null)
-
-const oauthErrors: Record<string, string> = {
-  oauth_denied: 'Connexion annulée',
-  invalid_state: 'Session expirée, réessayez',
-  missing_params: 'Paramètres OAuth manquants',
-  oauth_failed: 'Erreur lors de la connexion au provider',
-}
+const errorKey = ref<string | null>(null)
+const accountExists = computed(() => errorKey.value === 'account.oauth.accountExists')
 
 function isInPopup(): boolean {
   try {
@@ -30,46 +28,45 @@ function isInPopup(): boolean {
   }
 }
 
-onMounted(async () => {
-  const queryError = route.query.error as string | undefined
-  const token = route.query.token as string | undefined
+function queryString(name: string): string | undefined {
+  const value = route.query[name]
+  return typeof value === 'string' && value ? value : undefined
+}
 
-  // Cas 1 : on est dans une popup → on remonte le résultat au parent
+onMounted(async () => {
+  const code = queryString('error')
+  const restoreToken = queryString('restore_token')
+  const token = queryString('token')
+
+  // Cas 1 : popup → le parent affiche le résultat (useAuth.loginWithOAuth)
   if (isInPopup()) {
-    if (queryError) {
-      window.opener.postMessage(
-        { type: 'nq-oauth-error', message: oauthErrors[queryError] ?? 'Erreur OAuth' },
-        window.location.origin,
-      )
-    } else if (token) {
-      window.opener.postMessage(
-        { type: 'nq-oauth-success', token },
-        window.location.origin,
-      )
-    } else {
-      window.opener.postMessage(
-        { type: 'nq-oauth-error', message: 'Token manquant dans la redirection' },
-        window.location.origin,
-      )
-    }
+    const message = code
+      ? { type: 'nq-oauth-error', code, restoreToken }
+      : token
+        ? { type: 'nq-oauth-success', token }
+        : { type: 'nq-oauth-error', code: 'missing_token' }
+    window.opener.postMessage(message, window.location.origin)
     window.close()
     return
   }
 
-  // Cas 2 : plein écran (fallback) → on gère le flow ici
-  if (queryError) {
-    errorMessage.value = oauthErrors[queryError] ?? 'Erreur OAuth'
+  // Cas 2 : plein écran
+  if (code === 'account_pending_deletion' && restoreToken) {
+    setPendingDeletion({ restoreToken, purgeAfter: null })
     return
   }
-
+  if (code) {
+    errorKey.value = oauthErrorKey(code)
+    return
+  }
   if (!token) {
-    errorMessage.value = 'Token manquant dans la redirection'
+    errorKey.value = 'account.oauth.missingToken'
     return
   }
 
   const user = await fetchMe(token)
   if (!user) {
-    errorMessage.value = 'Impossible de récupérer le profil utilisateur'
+    errorKey.value = 'account.oauth.profileFailed'
     return
   }
 
@@ -79,15 +76,31 @@ onMounted(async () => {
 
 <template>
   <div class="callback-page">
-    <div v-if="errorMessage" class="callback-error">
-      <p>{{ errorMessage }}</p>
-      <UiPatchButton variant="primary" @click="navigateTo('/auth/login')">
-        Retour à la connexion
+    <div v-if="pendingDeletion" class="callback-column">
+      <AuthPendingDeletionPanel
+        :purge-after="pendingDeletion.purgeAfter"
+        :error="restoreError"
+        :loading="isRestoring"
+        @restore="restoreAccount"
+      />
+      <NuxtLink to="/auth/login" class="callback-link">{{ t('account.backToLogin') }}</NuxtLink>
+    </div>
+
+    <div v-else-if="errorKey" class="callback-column">
+      <AccountNotice tone="error">
+        <p>{{ t(errorKey) }}</p>
+      </AccountNotice>
+      <NuxtLink v-if="accountExists" to="/auth/forgot-password" class="callback-link">
+        {{ t('account.oauth.resetPassword') }}
+      </NuxtLink>
+      <UiPatchButton variant="primary" block @click="navigateTo('/auth/login')">
+        {{ t('account.backToLogin') }}
       </UiPatchButton>
     </div>
-    <div v-else class="callback-loading">
-      <v-progress-circular aria-label="Connexion en cours" indeterminate color="primary" size="48" />
-      <p>Connexion en cours…</p>
+
+    <div v-else class="callback-loading" role="status">
+      <v-progress-circular :aria-label="t('account.oauth.loading')" indeterminate color="primary" size="48" />
+      <p>{{ t('account.oauth.loading') }}</p>
     </div>
   </div>
 </template>
@@ -98,22 +111,36 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2rem;
+  padding: 2rem 1.5rem;
+  font-family: var(--nq-font);
+  color: var(--nq-brown-dark);
 }
 
-.callback-loading,
-.callback-error {
+.callback-column {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.callback-loading {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1.5rem;
-  font-family: var(--nq-font);
-  color: var(--nq-brown-dark);
   text-align: center;
 }
 
-.callback-error p {
+.callback-link {
+  align-self: center;
+  padding: 0.6rem 0;
   color: var(--nq-red);
+  font-variant: small-caps;
   font-size: 1rem;
+  letter-spacing: 0.04em;
+  text-underline-offset: 3px;
 }
+
+.callback-link:hover { color: var(--nq-red-dark); }
 </style>

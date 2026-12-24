@@ -43,6 +43,7 @@ describe("toUserDTO", () => {
       locale: "fr",
       visibility: "public",
       emailVerified: true,
+      hasPassword: true,
       onboardingCompleted: false,
       createdAt: "2026-04-01T10:00:00.000Z",
     });

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import Fastify from "fastify";
 import { registerJwt } from "../../plugins/jwt.js";
 import { requireAuth, requireAdmin } from "../guards.js";
+import { signAccessToken } from "../access-token.js";
 
 async function buildApp() {
   const app = Fastify();
@@ -24,7 +25,7 @@ describe("requireAdmin", () => {
 
   it("403 pour un user non admin", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u1", role: "user" });
+    const token = signAccessToken(app, { id: "u1", role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/admin-only",
@@ -35,7 +36,7 @@ describe("requireAdmin", () => {
 
   it("200 pour un admin", async () => {
     const app = await buildApp();
-    const token = app.jwt.sign({ sub: "u1", role: "admin" });
+    const token = signAccessToken(app, { id: "u1", role: "admin" });
     const res = await app.inject({
       method: "GET",
       url: "/admin-only",

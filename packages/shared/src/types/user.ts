@@ -10,6 +10,7 @@ export interface User {
   locale: Locale;
   visibility: "private" | "friends_only" | "public";
   emailVerified: boolean;
+  hasPassword: boolean;
   onboardingCompleted: boolean;
   createdAt: string; // ISO 8601
 }

@@ -161,6 +161,14 @@
                             "admin"
                           ],
                           "description": "Role applicatif"
+                        },
+                        "emailVerified": {
+                          "type": "boolean",
+                          "description": "Adresse email validee"
+                        },
+                        "hasPassword": {
+                          "type": "boolean",
+                          "description": "Le compte a un mot de passe (faux pour un compte OAuth seul)"
                         }
                       },
                       "required": [
@@ -169,7 +177,9 @@
                         "username",
                         "displayName",
                         "locale",
-                        "role"
+                        "role",
+                        "emailVerified",
+                        "hasPassword"
                       ],
                       "additionalProperties": false,
                       "description": "Utilisateur (forme retournee a l'authentification)"
@@ -291,7 +301,7 @@
         "tags": [
           "Auth"
         ],
-        "description": "Verifie les credentials, cree une session et renvoie access + refresh token. Apres 5 echecs, le compte est verrouille 15 minutes.",
+        "description": "Verifie les credentials, cree une session et renvoie access + refresh token. Apres 5 echecs, le compte est verrouille 15 minutes. Si le compte est en grace de suppression et le mot de passe correct, renvoie 403 avec un token de restauration.",
         "requestBody": {
           "required": true,
           "content": {
@@ -362,6 +372,14 @@
                             "admin"
                           ],
                           "description": "Role applicatif"
+                        },
+                        "emailVerified": {
+                          "type": "boolean",
+                          "description": "Adresse email validee"
+                        },
+                        "hasPassword": {
+                          "type": "boolean",
+                          "description": "Le compte a un mot de passe (faux pour un compte OAuth seul)"
                         }
                       },
                       "required": [
@@ -370,7 +388,9 @@
                         "username",
                         "displayName",
                         "locale",
-                        "role"
+                        "role",
+                        "emailVerified",
+                        "hasPassword"
                       ],
                       "additionalProperties": false,
                       "description": "Utilisateur (forme retournee a l'authentification)"
@@ -481,6 +501,292 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Compte en attente de suppression : restauration possible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "accountPendingDeletion"
+                      ]
+                    },
+                    "deletedAt": {
+                      "type": "string",
+                      "description": "Date du soft delete (ISO 8601)"
+                    },
+                    "purgeAfter": {
+                      "type": "string",
+                      "description": "Fin de la grace (ISO 8601)"
+                    },
+                    "restoreToken": {
+                      "type": "string",
+                      "description": "JWT 15 min a presenter sur POST /auth/restore"
+                    }
+                  },
+                  "required": [
+                    "error",
+                    "deletedAt",
+                    "purgeAfter",
+                    "restoreToken"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Compte en attente de suppression : restauration possible"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/restore": {
+      "post": {
+        "operationId": "restoreAccount",
+        "summary": "Annule la suppression du compte pendant la grace",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Verifie le restore token (emis par le login 403 accountPendingDeletion ou le callback OAuth), annule le soft delete et ouvre une session complete. 410 si la grace est expiree ou le compte deja restaure/purge.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "restoreToken": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "JWT recu du login (403) ou du callback OAuth"
+                  }
+                },
+                "required": [
+                  "restoreToken"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session authentifiee : profil et tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "Identifiant de l'utilisateur"
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                          "description": "Adresse email"
+                        },
+                        "username": {
+                          "type": "string",
+                          "description": "Nom d'utilisateur"
+                        },
+                        "displayName": {
+                          "description": "Nom d'affichage",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "locale": {
+                          "type": "string",
+                          "description": "Langue preferee (ex: fr, en)"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "admin"
+                          ],
+                          "description": "Role applicatif"
+                        },
+                        "emailVerified": {
+                          "type": "boolean",
+                          "description": "Adresse email validee"
+                        },
+                        "hasPassword": {
+                          "type": "boolean",
+                          "description": "Le compte a un mot de passe (faux pour un compte OAuth seul)"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "email",
+                        "username",
+                        "displayName",
+                        "locale",
+                        "role",
+                        "emailVerified",
+                        "hasPassword"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Utilisateur (forme retournee a l'authentification)"
+                    },
+                    "accessToken": {
+                      "type": "string",
+                      "description": "Access token JWT, valide 15 minutes"
+                    },
+                    "refreshToken": {
+                      "type": "string",
+                      "description": "Refresh token valide 30 jours (aussi pose dans un cookie HttpOnly)"
+                    }
+                  },
+                  "required": [
+                    "user",
+                    "accessToken",
+                    "refreshToken"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Session authentifiee : profil et tokens"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requete invalide (erreur de validation ou erreur metier)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Libelle de l'erreur",
+                          "enum": [
+                            "Validation Error"
+                          ]
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "description": "Chemin du champ invalide (ex: email)"
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Raison de l'invalidite"
+                              }
+                            },
+                            "required": [
+                              "field",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Liste des champs invalides"
+                        }
+                      },
+                      "required": [
+                        "error",
+                        "details"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur de validation des entrees"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Message d'erreur lisible"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur"
+                    }
+                  ],
+                  "description": "Requete invalide (erreur de validation ou erreur metier)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
           }
         }
       }
@@ -543,6 +849,14 @@
                             "admin"
                           ],
                           "description": "Role applicatif"
+                        },
+                        "emailVerified": {
+                          "type": "boolean",
+                          "description": "Adresse email validee"
+                        },
+                        "hasPassword": {
+                          "type": "boolean",
+                          "description": "Le compte a un mot de passe (faux pour un compte OAuth seul)"
                         }
                       },
                       "required": [
@@ -551,7 +865,9 @@
                         "username",
                         "displayName",
                         "locale",
-                        "role"
+                        "role",
+                        "emailVerified",
+                        "hasPassword"
                       ],
                       "additionalProperties": false,
                       "description": "Utilisateur (forme retournee a l'authentification)"
@@ -807,6 +1123,10 @@
                       "type": "boolean",
                       "description": "Adresse email verifiee"
                     },
+                    "hasPassword": {
+                      "type": "boolean",
+                      "description": "Le compte a un mot de passe (faux pour un compte OAuth seul)"
+                    },
                     "onboardingCompleted": {
                       "type": "boolean",
                       "description": "Tour d'onboarding termine"
@@ -830,6 +1150,7 @@
                     "locale",
                     "visibility",
                     "emailVerified",
+                    "hasPassword",
                     "onboardingCompleted",
                     "createdAt"
                   ],
@@ -861,6 +1182,521 @@
             }
           },
           "404": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/verify-email": {
+      "post": {
+        "operationId": "verifyEmail",
+        "summary": "Valider son adresse email",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Consomme le jeton recu par email (usage unique, valable 24 h) et marque l'adresse comme validee. Jeton inconnu, expire, deja utilise, d'un autre type ou compte en suppression : meme reponse 400.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 128,
+                    "description": "Jeton recu par email (usage unique, 24 h)"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Adresse email validee",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "emailVerified": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "emailVerified"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Adresse email validee"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Jeton inconnu, expire ou deja utilise (meme reponse dans les trois cas)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "invalidOrExpiredToken"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Jeton inconnu, expire ou deja utilise (meme reponse dans les trois cas)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/verify-email/resend": {
+      "post": {
+        "operationId": "resendVerificationEmail",
+        "summary": "Renvoyer l'email de validation",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Repond toujours 202 avec le meme message, que l'adresse existe ou non, soit deja validee ou non. Au plus 3 emails par adresse et par heure (au-dela, rien n'est envoye, sans changer la reponse). Un nouvel email invalide le precedent lien.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                    "description": "Adresse du compte"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Demande prise en compte",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Confirmation neutre, identique que l'adresse existe ou non"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Demande prise en compte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requete invalide (erreur de validation ou erreur metier)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Libelle de l'erreur",
+                          "enum": [
+                            "Validation Error"
+                          ]
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "description": "Chemin du champ invalide (ex: email)"
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Raison de l'invalidite"
+                              }
+                            },
+                            "required": [
+                              "field",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Liste des champs invalides"
+                        }
+                      },
+                      "required": [
+                        "error",
+                        "details"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur de validation des entrees"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Message d'erreur lisible"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur"
+                    }
+                  ],
+                  "description": "Requete invalide (erreur de validation ou erreur metier)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "operationId": "forgotPassword",
+        "summary": "Demander la reinitialisation du mot de passe",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Repond toujours 202 avec le meme message, que l'adresse existe ou non. Au plus 3 emails par adresse et par heure (au-dela, rien n'est envoye, sans changer la reponse). Le lien est valable 30 minutes, a usage unique ; une nouvelle demande invalide le lien precedent.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                    "description": "Adresse du compte"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Demande prise en compte",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "description": "Confirmation neutre, identique que l'adresse existe ou non"
+                    }
+                  },
+                  "required": [
+                    "message"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Demande prise en compte"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requete invalide (erreur de validation ou erreur metier)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Libelle de l'erreur",
+                          "enum": [
+                            "Validation Error"
+                          ]
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "description": "Chemin du champ invalide (ex: email)"
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Raison de l'invalidite"
+                              }
+                            },
+                            "required": [
+                              "field",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Liste des champs invalides"
+                        }
+                      },
+                      "required": [
+                        "error",
+                        "details"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur de validation des entrees"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Message d'erreur lisible"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur"
+                    }
+                  ],
+                  "description": "Requete invalide (erreur de validation ou erreur metier)"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "operationId": "resetPassword",
+        "summary": "Choisir un nouveau mot de passe",
+        "tags": [
+          "Auth"
+        ],
+        "description": "Consomme le jeton recu par email et remplace le mot de passe. Toutes les sessions et tous les jetons d'acces existants sont revoques, le verrouillage du compte est leve, aucune connexion n'est ouverte. Un compte OAuth sans mot de passe en cree un ainsi. Jeton inconnu, expire ou deja utilise : 400 invalidOrExpiredToken.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 32,
+                    "maxLength": 128,
+                    "description": "Jeton recu par email (usage unique, 30 min)"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "description": "Nouveau mot de passe (8 a 128 caracteres)"
+                  }
+                },
+                "required": [
+                  "token",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Aucun contenu"
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "enum": [
+                            "invalidOrExpiredToken"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Jeton inconnu, expire ou deja utilise (meme reponse dans les trois cas)"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Libelle de l'erreur",
+                          "enum": [
+                            "Validation Error"
+                          ]
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "description": "Chemin du champ invalide (ex: email)"
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Raison de l'invalidite"
+                              }
+                            },
+                            "required": [
+                              "field",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Liste des champs invalides"
+                        }
+                      },
+                      "required": [
+                        "error",
+                        "details"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur de validation des entrees"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
             "description": "Erreur",
             "content": {
               "application/json": {
@@ -1030,6 +1866,10 @@
                       "type": "boolean",
                       "description": "Adresse email verifiee"
                     },
+                    "hasPassword": {
+                      "type": "boolean",
+                      "description": "Le compte a un mot de passe (faux pour un compte OAuth seul)"
+                    },
                     "onboardingCompleted": {
                       "type": "boolean",
                       "description": "Tour d'onboarding termine"
@@ -1053,6 +1893,7 @@
                     "locale",
                     "visibility",
                     "emailVerified",
+                    "hasPassword",
                     "onboardingCompleted",
                     "createdAt"
                   ],
@@ -1370,6 +2211,10 @@
                       "type": "boolean",
                       "description": "Adresse email verifiee"
                     },
+                    "hasPassword": {
+                      "type": "boolean",
+                      "description": "Le compte a un mot de passe (faux pour un compte OAuth seul)"
+                    },
                     "onboardingCompleted": {
                       "type": "boolean",
                       "description": "Tour d'onboarding termine"
@@ -1393,6 +2238,7 @@
                     "locale",
                     "visibility",
                     "emailVerified",
+                    "hasPassword",
                     "onboardingCompleted",
                     "createdAt"
                   ],
@@ -1469,6 +2315,207 @@
             }
           },
           "401": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteMyAccount",
+        "summary": "Suppression du compte (grace de 30 jours)",
+        "tags": [
+          "Users"
+        ],
+        "description": "Place le compte en attente de suppression : sessions et jetons d'acces revoques, compte invisible, email de confirmation, purge definitive apres la grace (ACCOUNT_PURGE_GRACE_DAYS). Compte avec mot de passe : `password` requis (meme compteur d'echecs et meme verrou de 15 min que le login). Compte sans mot de passe : `confirmUsername` doit egaler le pseudo. Toute confirmation refusee renvoie 403 invalidConfirmation. Restauration possible via le login puis POST /auth/restore. Idempotent.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "password": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "confirmUsername": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 30
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Compte place en grace de suppression",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deletedAt": {
+                      "type": "string",
+                      "description": "Date du soft delete (ISO 8601)"
+                    },
+                    "purgeAfter": {
+                      "type": "string",
+                      "description": "Date de purge definitive (ISO 8601) — restauration possible avant"
+                    }
+                  },
+                  "required": [
+                    "deletedAt",
+                    "purgeAfter"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Compte place en grace de suppression"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requete invalide (erreur de validation ou erreur metier)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Libelle de l'erreur",
+                          "enum": [
+                            "Validation Error"
+                          ]
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field": {
+                                "type": "string",
+                                "description": "Chemin du champ invalide (ex: email)"
+                              },
+                              "message": {
+                                "type": "string",
+                                "description": "Raison de l'invalidite"
+                              }
+                            },
+                            "required": [
+                              "field",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Liste des champs invalides"
+                        }
+                      },
+                      "required": [
+                        "error",
+                        "details"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur de validation des entrees"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "error": {
+                          "type": "string",
+                          "description": "Message d'erreur lisible"
+                        }
+                      },
+                      "required": [
+                        "error"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Erreur"
+                    }
+                  ],
+                  "description": "Requete invalide (erreur de validation ou erreur metier)"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Confirmation de suppression refusee",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "enum": [
+                        "invalidConfirmation"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Confirmation de suppression refusee"
+                }
+              }
+            }
+          },
+          "429": {
             "description": "Erreur",
             "content": {
               "application/json": {
@@ -1697,6 +2744,10 @@
                       "type": "boolean",
                       "description": "Adresse email verifiee"
                     },
+                    "hasPassword": {
+                      "type": "boolean",
+                      "description": "Le compte a un mot de passe (faux pour un compte OAuth seul)"
+                    },
                     "onboardingCompleted": {
                       "type": "boolean",
                       "description": "Tour d'onboarding termine"
@@ -1720,6 +2771,7 @@
                     "locale",
                     "visibility",
                     "emailVerified",
+                    "hasPassword",
                     "onboardingCompleted",
                     "createdAt"
                   ],
@@ -10225,7 +11277,7 @@
         "tags": [
           "OAuth"
         ],
-        "description": "Verifie le state CSRF, echange le code contre les tokens du provider, recupere le profil, cree ou retrouve le user, cree une session NextQuest et redirige vers le front avec l'access token (302). En cas d'erreur, redirige (302) vers le front avec ?error=oauth_denied|missing_params|invalid_state|oauth_failed. Pas de schema de reponse : cette route ne renvoie jamais de JSON.",
+        "description": "Verifie le state CSRF, echange le code contre les tokens du provider, recupere le profil, cree ou retrouve le user, cree une session NextQuest et redirige vers le front avec l'access token (302). En cas d'erreur, redirige (302) vers la page /auth/callback du front avec ?error=<code>, code parmi oauth_denied (le provider a refuse), missing_params, invalid_state, account_exists (un compte existe deja avec cet email et rien ne prouve que le profil en est le proprietaire : se connecter par mot de passe ou le reinitialiser), account_pending_deletion (compte en grace, fournit aussi &restore_token=<jwt>, 15 min, pour le flux de restauration) ou oauth_failed. Le succes redirige vers la meme page avec ?token=<access token>. Pas de schema de reponse : cette route ne renvoie jamais de JSON.",
         "parameters": [
           {
             "schema": {
@@ -10254,7 +11306,7 @@
         "tags": [
           "OAuth"
         ],
-        "description": "Demarre un flow OAuth pour ajouter un provider supplementaire au compte connecte (ex: deja inscrit en email/password, on ajoute Google).",
+        "description": "Demarre un flow OAuth pour ajouter un provider supplementaire au compte connecte (ex: deja inscrit en email/password, on ajoute Google). 403 accountPendingDeletion si le compte est en cours de suppression.",
         "parameters": [
           {
             "schema": {
@@ -10363,6 +11415,27 @@
             }
           },
           "401": {
+            "description": "Erreur",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Message d'erreur lisible"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Erreur"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Erreur",
             "content": {
               "application/json": {

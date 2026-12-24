@@ -26,6 +26,7 @@ import { steamRoutes } from "../steam.routes.js";
 import { verifySteamAssertion } from "../steam.openid.js";
 import { getOwnedGames, getPlayerSummary } from "../steam.client.js";
 import { linkSteamAccount } from "../steam.service.js";
+import { signAccessToken } from "../../../../lib/access-token.js";
 import { enqueueIgdbEnrich } from "../../../../lib/jobs/igdb-enrich.queue.js";
 import { markEnrichStart, readEnrichProgress } from "../../../games/igdb/enrich-progress.js";
 
@@ -71,7 +72,7 @@ async function createUserAndToken(app: Awaited<ReturnType<typeof buildApp>>) {
       passwordHash: "x",
     })
     .returning({ id: users.id });
-  const token = app.jwt.sign({ sub: u.id });
+  const token = signAccessToken(app, { id: u.id, role: "user" });
   return { userId: u.id, token };
 }
 

@@ -1,6 +1,19 @@
 export function useLoginForm() {
-  const { t } = useI18n()
-  const { login, loginWithOAuth, isLoading, error } = useAuth()
+  const { t, locale } = useI18n()
+  const route = useRoute()
+  const {
+    login, loginWithOAuth, isLoading, error,
+    pendingDeletion, restoreError, isRestoring, restoreAccount,
+  } = useAuth()
+
+  // Arrivée après une suppression de compte (profil) : /auth/login?deleted=<purgeAfter ISO>.
+  const deletedUntil = computed(() => {
+    const raw = route.query.deleted
+    if (typeof raw !== 'string') return null
+    const date = new Date(raw)
+    if (Number.isNaN(date.getTime())) return null
+    return date.toLocaleDateString(locale.value, { day: 'numeric', month: 'long', year: 'numeric' })
+  })
 
   const email = ref('')
   const password = ref('')
@@ -36,5 +49,10 @@ export function useLoginForm() {
     error,
     loginWithOAuth,
     handleLogin,
+    pendingDeletion,
+    restoreError,
+    isRestoring,
+    restoreAccount,
+    deletedUntil,
   }
 }

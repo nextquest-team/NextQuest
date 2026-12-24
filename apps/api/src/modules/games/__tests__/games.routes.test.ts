@@ -6,6 +6,7 @@ import { registerJwt } from "../../../plugins/jwt.js";
 import { registerErrorHandler } from "../../../lib/error-handler.js";
 import { registerSwagger } from "../../../plugins/swagger.js";
 import { gamesRoutes } from "../games.routes.js";
+import { signAccessToken } from "../../../lib/access-token.js";
 
 async function buildApp() {
   const app = Fastify();
@@ -37,7 +38,7 @@ describe("GET /api/games", () => {
       .insert(users)
       .values({ email: "g@test.com", username: "g", passwordHash: "x" })
       .returning({ id: users.id });
-    const token = app.jwt.sign({ sub: u.id });
+    const token = signAccessToken(app, { id: u.id, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games?search=h",
@@ -54,7 +55,7 @@ describe("GET /api/games", () => {
     await db
       .insert(games)
       .values({ title: "Halo Infinite", slug: "halo-1", visibility: "public" });
-    const token = app.jwt.sign({ sub: u.id });
+    const token = signAccessToken(app, { id: u.id, role: "user" });
     const res = await app.inject({
       method: "GET",
       url: "/api/games?search=halo",

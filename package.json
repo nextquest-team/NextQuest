@@ -21,6 +21,6 @@
   },
   "devDependencies": {
     "turbo": "^2.11.17",
-    "vuetify": "4.3.7"
+    "vuetify": "4.4.1"
   }
 }

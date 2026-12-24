@@ -5,6 +5,7 @@ import { db, users, connectedServices, userGames, games } from "@nextquest/db";
 import { registerJwt } from "../../../../plugins/jwt.js";
 import { platformServicesRoutes } from "../platforms.routes.js";
 import { linkSteamAccount } from "../../steam/steam.service.js";
+import { signAccessToken } from "../../../../lib/access-token.js";
 
 async function buildApp() {
   const app = Fastify();
@@ -43,7 +44,7 @@ describe("GET /api/platforms/services", () => {
   it("Steam apparait non lie quand l'utilisateur n'a rien lie", async () => {
     const app = await buildApp();
     const userId = await createUser("p1@test.com", "p1");
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
 
     const res = await app.inject({
       method: "GET",
@@ -67,7 +68,7 @@ describe("GET /api/platforms/services", () => {
     const otherId = await createUser("p3@test.com", "p3");
     await linkSteamAccount(otherId, "76561198000000009", "Autre");
     await linkSteamAccount(userId, "76561198000000000", "Gaben");
-    const token = app.jwt.sign({ sub: userId });
+    const token = signAccessToken(app, { id: userId, role: "user" });
 
     const res = await app.inject({
       method: "GET",

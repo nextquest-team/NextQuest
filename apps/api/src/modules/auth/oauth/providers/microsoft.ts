@@ -53,6 +53,10 @@ export const microsoftProvider: OAuthProvider = {
       email,
       displayName: data.displayName ?? null,
       avatarUrl: null, // Graph /me endpoint doesn't directly provide avatar
+      // Jamais verifie : en multi-tenant, mail et userPrincipalName peuvent etre
+      // poses par un administrateur de tenant sans preuve de possession
+      // (faille "nOAuth"). Un compte Microsoft ne prouve donc aucun email.
+      emailVerified: false,
     };
   },
 };

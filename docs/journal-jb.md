@@ -262,6 +262,12 @@
 
 **Validation E2E réelle** -- Chaîne complète contre le MinIO du PC : upload JPEG 951 Ko -> WebP 512x512 servi publiquement, PATCH persisté, DELETE 204 puis objet 404. 539 tests API verts.
 
+**Suppression et restauration de compte (RGPD)** -- `DELETE /users/me` demande le mot de passe pour les comptes locaux, puis place le compte en grace de 30 jours (sessions révoquées, compte invisible). Un login sur ce compte renvoie 403 `accountPendingDeletion` avec un token de restauration (JWT 15 min) plutôt que le 401 habituel. `POST /auth/restore` vérifie ce token, annule le soft delete et rouvre une session complète.
+
+**Purge quotidienne** -- Le cron traite les comptes dont la grace est expirée dans un ordre strict : `purgeUserStorage` (bucket) d'abord, puis la demande RGPD passée à `completed`, puis le `DELETE FROM users` qui déclenche la cascade. Si le stockage objet est injoignable, le compte est sauté et retenté au run suivant -- jamais de purge BDD sans purge du bucket.
+
+**Pas d'anonymisation pendant la grace** -- Décision : les données restent intactes pendant les 30 jours, juste invisibles via les guards `deleted_at`. Anonymiser partiellement aurait compliqué une restauration fidèle pour rien. La purge est totale (bucket + BDD) à l'expiration de la grace, pas une anonymisation différée.
+
 ---
 
 ## 25 aout 2026
@@ -327,6 +333,22 @@
 **Filtre multi-statut (STA-02)** -- `status` est répétable sur `GET /collection` (union des statuts). Côté web, cocher deux statuts ne filtrait plus rien : corrigé dans `useGameList`.
 
 **Règles du CDC appliquées** -- Le temps de jeu d'un jeu importé est en lecture seule (409 sur `PATCH`). `@fastify/helmet` est enfin enregistré (en-têtes de sécurité). Nouvelle route `GET /users/:userId` : la visibilité du profil (PRO-01) s'applique, avec un 404 identique pour un compte inexistant, supprimé ou non visible, pour ne rien révéler.
+
+**Epic Compte, stories indispensables (CPT-02, CPT-05, CPT-07)** -- Validation d'email par lien, mot de passe oublie et suppression de compte fiabilisee. Les jetons sont aleatoires, stockes hashes (SHA-256), a usage unique, a duree limitee, et un seul jeton actif par type et par adresse. La demande de reinitialisation repond pareil pour une adresse connue ou inconnue (anti-enumeration), et un reset revoque toutes les sessions.
+
+**Service d'email generique** -- Module `lib/mail` (transport Nodemailer, gabarits FR/EN, Mailpit en dev) sans rien de specifique a l'auth : les futures notifications le reutiliseront. Aucune donnee saisie par l'utilisateur dans les gabarits de compte, liens construits depuis `WEB_APP_URL` et jamais depuis l'en-tete Host.
+
+**Suppression de compte (CPT-07)** -- Reprise de la branche #119 apres audit. Confirmation par mot de passe (ou par pseudo pour un compte sans mot de passe), grace de 30 jours, purge en une transaction par compte sous verrou Redis a jeton, restore token lie a la date exacte de la suppression (un jeton ancien ne peut plus annuler une suppression ulterieure).
+
+**Jetons d'acces et revocation** -- Les JWT d'acces passent en liste blanche (`typ: "access"`) : restore token et state Steam ne passent plus `requireAuth`. Une cle Redis par utilisateur invalide les jetons emis avant une suppression ou un reset. `TRUST_PROXY` pilote `trustProxy` (absent = adresse du socket), pour qu'un `X-Forwarded-For` forge ne change pas la cle de limitation.
+
+**Limites de debit inactives, corrigees** -- `preHandler: app.rateLimit()` est ignore quand le plugin est enregistre en global (4 requetes sur 4 passaient avec max 2). Login et OAuth passent en `config: { rateLimit }`, avec un test qui prouve le 429. Steam, follow et igdb ont la meme faille, hors de ce chantier.
+
+**OAuth** -- Microsoft n'est jamais considere verifie (faille nOAuth : `mail` et `userPrincipalName` ne prouvent rien en multi-tenant), Google l'est si `verified_email` vaut `true`. Un profil n'est lie par email a un compte local, ou ne recoit un restore token, que si l'email est verifie des deux cotes, sinon `error=account_exists`. La migration 0015 repasse en non verifies les comptes Microsoft existants. Toutes les erreurs du callback redirigent vers `/auth/callback`, et lier un provider a un compte en grace est refuse en 403 (#118).
+
+**Secret JWT obligatoire en production** -- Le repli de developpement est lisible dans le depot. L'API refuse de demarrer en production si `JWT_SECRET` est absent ou egal a la valeur d'exemple.
+
+**Limites assumees** -- Le mot-cle (pseudo) n'est pas une re-authentification : la securite d'une suppression sans mot de passe vient de l'email de demande et de la grace de 30 jours. Si Redis est en panne, les jetons d'acces deja emis restent acceptes 15 min au plus. Les emails sont compares a la casse pres.
 
 **Plateformes externes : etude de faisabilite** -- PSN n'a pas d'API officielle : import via la librairie communautaire `psn-api` (jeton colle par le joueur, consentement explicite, seul le refresh token est garde, chiffre). Xbox : connexion Microsoft officielle, a confirmer par un essai. Epic et Nintendo : aucune API ouverte, seulement de la retro-ingenierie, donc ajout manuel par la recherche IGDB.
 

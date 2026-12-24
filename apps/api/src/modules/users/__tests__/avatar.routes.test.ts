@@ -20,6 +20,7 @@ vi.mock("../../../lib/storage.js", async (importOriginal) => {
 
 import { putAvatar, deleteAvatar, StorageError } from "../../../lib/storage.js";
 import { avatarRoutes } from "../avatar.routes.js";
+import { signAccessToken } from "../../../lib/access-token.js";
 
 async function buildApp() {
   const app = Fastify();
@@ -46,7 +47,7 @@ async function createTestUser() {
 }
 
 function getToken(app: Awaited<ReturnType<typeof buildApp>>, userId: string) {
-  return app.jwt.sign({ sub: userId, role: "user" }, { expiresIn: "15m" });
+  return signAccessToken(app, { id: userId, role: "user" });
 }
 
 // Corps multipart construit a la main : pas de dependance de test en plus.

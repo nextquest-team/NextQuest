@@ -28,6 +28,15 @@ services:
       timeout: 5s
       retries: 5
 
+  # Boite mail de dev : capte tout ce que l'API envoie (SMTP :1025), interface web sur :8025.
+  # Tag epingle pour que toute l'equipe ait la meme version.
+  mailpit:
+    image: axllent/mailpit:v1.21.8
+    container_name: nextquest-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
   # Stockage objet S3-compatible (avatars). Console web d'admin sur :9001.
   # Tag epingle : les builds communautaires recents ont ampute la console web,
   # on fige une version pour que toute l'equipe ait la meme.
@@ -76,6 +85,12 @@ services:
       # joignable par le browser, contrairement à API_BASE_URL qui est le DNS Docker interne)
       - OAUTH_CALLBACK_BASE_URL=http://localhost:3000
       - OAUTH_REDIRECT_URL=http://localhost:3001
+      # Emails : Mailpit capte tout en dev (pas de TLS, pas d'authentification)
+      - SMTP_HOST=mailpit
+      - SMTP_PORT=1025
+      - SMTP_REQUIRE_TLS=false
+      - MAIL_FROM=NextQuest <no-reply@nextquest.local>
+      - WEB_APP_URL=http://localhost:3001
       # Stockage objet interne au reseau Docker ; l'URL publique doit rester
       # joignable par le browser (localhost cote poste dev)
       - S3_ENDPOINT=http://minio:9000
@@ -88,6 +103,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
   # Application web Nuxt 3 (mode développement avec hot reload)
   web:

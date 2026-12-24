@@ -14,6 +14,7 @@ import { authRoutes } from "./modules/auth/auth.routes.js";
 import { oauthRoutes } from "./modules/auth/oauth/oauth.routes.js";
 import { usersRoutes } from "./modules/users/users.routes.js";
 import { avatarRoutes } from "./modules/users/avatar.routes.js";
+import { accountDeletionRoutes } from "./modules/users/account-deletion.routes.js";
 import { publicProfileRoutes } from "./modules/users/public-profile.routes.js";
 import { isStorageConfigured, ensureBucket } from "./lib/storage.js";
 import { platformServicesRoutes } from "./modules/platforms/core/platforms.routes.js";
@@ -28,6 +29,10 @@ import { genresRoutes } from "./modules/referentials/genres.routes.js";
 import { closeIgdbEnrichQueue } from "./lib/jobs/igdb-enrich.queue.js";
 import { startWorkers, type WorkerHandle } from "./lib/jobs/workers.js";
 import { scheduleReleaseRefresh } from "./modules/games/refresh/release-refresh.scheduler.js";
+import { parseTrustProxy } from "./lib/trust-proxy.js";
+import { assertProductionMailConfig } from "./lib/mail/config.js";
+import { drainBackgroundJobs } from "./lib/background.js";
+import { scheduleAccountPurge } from "./modules/users/purge.scheduler.js";
 
 const app = Fastify({
   logger: {
@@ -35,11 +40,11 @@ const app = Fastify({
       target: "pino-pretty",
     },
   },
-  // L'API tourne derriere un reverse proxy (Docker bridge en dev, proxy applicatif en prod).
-  // Sans trustProxy, request.ip retourne l'IP du dernier hop (la gateway Docker 172.18.0.1)
-  // au lieu de la vraie IP client portee par X-Forwarded-For. Indispensable pour que
-  // sessions.ip_address et le rate-limiter par IP soient corrects.
-  trustProxy: true,
+  // TRUST_PROXY = nombre de reverse proxies devant l'API (entier). Absent ou vide :
+  // on ne fait confiance a aucun en-tete X-Forwarded-For, request.ip est l'adresse
+  // de la socket. Avec `true`, n'importe quel client pourrait forger son IP et
+  // contourner la limitation de debit par IP.
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 });
 
 app.setValidatorCompiler(validatorCompiler);
@@ -50,12 +55,17 @@ registerErrorHandler(app);
 // Worker dans le processus de l'API (defaut). Avec un worker a part, mettre
 // JOBS_INLINE_WORKER=false, sinon deux workers se partagent la limite IGDB.
 let inlineWorker: WorkerHandle | null = null;
+
+// A l'arret, on laisse finir les envois d'email et les jobs en cours avant de fermer.
 app.addHook("onClose", async () => {
+  await drainBackgroundJobs();
   await inlineWorker?.close();
   await closeIgdbEnrichQueue();
 });
 
 async function start() {
+  assertProductionMailConfig();
+
   // L'ordre d'enregistrement compte : CORS, en-tetes de securite et Swagger
   // d'abord (infra), puis JWT et Cookie (securite), puis les routes (fonctionnel)
   await registerCors(app);
@@ -69,6 +79,7 @@ async function start() {
   await app.register(authRoutes, { prefix: "/api" });
   await app.register(usersRoutes, { prefix: "/api" });
   await app.register(avatarRoutes, { prefix: "/api" });
+  await app.register(accountDeletionRoutes, { prefix: "/api" });
   await app.register(publicProfileRoutes, { prefix: "/api" });
   await app.register(steamRoutes, { prefix: "/api" });
   await app.register(platformServicesRoutes, { prefix: "/api" });
@@ -104,6 +115,7 @@ async function start() {
   }
 
   scheduleReleaseRefresh(app.log);
+  scheduleAccountPurge(app.log);
 }
 
 start().catch((err) => {

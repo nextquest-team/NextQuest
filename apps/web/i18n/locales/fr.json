@@ -29,7 +29,8 @@
       "usernameMin": "3 caractères minimum",
       "usernameMax": "30 caractères maximum",
       "confirmRequired": "Confirmation requise",
-      "passwordMismatch": "Les mots de passe ne correspondent pas"
+      "passwordMismatch": "Les mots de passe ne correspondent pas",
+      "passwordMax": "128 caractères maximum"
     }
   },
   "nav": {
@@ -267,6 +268,90 @@
     "releaseUnknown": "Date inconnue"
   },
   "common": {
-    "loading": "Chargement en cours"
+    "loading": "Chargement en cours",
+    "deletedUser": "Utilisateur supprimé"
+  },
+  "account": {
+    "backToLogin": "Retour à la connexion",
+    "errors": {
+      "rateLimited": "Trop de demandes d'affilée. Réessaie dans quelques minutes.",
+      "network": "Le serveur ne répond pas. Vérifie ta connexion et réessaie.",
+      "unknown": "Une erreur est survenue. Réessaie dans un instant."
+    },
+    "forgot": {
+      "intro": "Indique l'adresse de ton compte : tu recevras un lien pour choisir un nouveau mot de passe.",
+      "submit": "Recevoir le lien",
+      "sent": "Si cette adresse correspond à un compte, un lien vient de partir.",
+      "sentHint": "Il reste valable 30 minutes. Pense à regarder dans les indésirables."
+    },
+    "reset": {
+      "title": "Nouveau mot de passe",
+      "intro": "Choisis ton nouveau mot de passe, 8 caractères au moins.",
+      "newPassword": "Nouveau mot de passe",
+      "submit": "Enregistrer le mot de passe",
+      "success": "Ton mot de passe est changé. Tous tes appareils ont été déconnectés : reconnecte-toi avec le nouveau.",
+      "successLinks": "Si ton adresse n'était pas encore validée, les connexions Google ou Microsoft reliées au compte ont été retirées. Elles se recréent à ta prochaine connexion avec ce service.",
+      "invalid": "Ce lien ne fonctionne plus : il a expiré ou a déjà servi.",
+      "requestNew": "Demander un nouveau lien"
+    },
+    "verify": {
+      "title": "Validation de l'adresse",
+      "intro": "Confirme que cette adresse email est bien la tienne.",
+      "submit": "Valider mon adresse",
+      "success": "Ton adresse est validée.",
+      "already": "Ton adresse est déjà validée.",
+      "invalid": "Ce lien ne fonctionne plus : il a expiré ou a déjà servi.",
+      "resendIntro": "Demande un nouveau lien, il arrive en général en moins d'une minute.",
+      "toDashboard": "Aller au tableau de bord"
+    },
+    "resend": {
+      "submit": "Recevoir un nouveau lien",
+      "sent": "Si cette adresse correspond à un compte non validé, un nouveau lien vient de partir."
+    },
+    "banner": {
+      "text": "Ton adresse email n'est pas encore validée. Ouvre le lien envoyé par email pour la confirmer.",
+      "resend": "Renvoyer l'email",
+      "wait": "Renvoyer dans {s} s",
+      "sent": "Email envoyé à {email}.",
+      "hide": "Masquer ce rappel"
+    },
+    "deletion": {
+      "title": "Supprimer mon compte",
+      "summary": "Ton compte et tes données sont effacés au bout de 30 jours. D'ici là, une reconnexion annule tout.",
+      "open": "Supprimer mon compte",
+      "dialogTitle": "Supprimer ton compte ?",
+      "consequenceSessions": "Tu es déconnecté de tous tes appareils.",
+      "consequenceProfile": "Ton profil et ta liste ne sont plus visibles des autres joueurs.",
+      "consequenceGrace": "Tout est effacé définitivement au bout de 30 jours. Avant, il suffit de te reconnecter pour restaurer le compte.",
+      "passwordLabel": "Ton mot de passe",
+      "usernameLabel": "Recopie ton pseudo : {username}",
+      "usernameRequired": "Pseudo requis",
+      "wrongPassword": "Mot de passe incorrect.",
+      "wrongUsername": "Ce n'est pas ton pseudo.",
+      "confirm": "Supprimer mon compte",
+      "submitting": "Suppression…",
+      "done": "Ton compte sera supprimé le {date}. Reconnecte-toi avant cette date pour l'annuler."
+    },
+    "pending": {
+      "title": "Compte en cours de suppression",
+      "text": "Ce compte sera supprimé définitivement le {date}.",
+      "textNoDate": "Ce compte sera bientôt supprimé définitivement.",
+      "hint": "Tu peux encore le restaurer, avec toutes tes données.",
+      "restore": "Restaurer mon compte",
+      "expired": "Ce délai de restauration est passé. Reconnecte-toi pour en obtenir un nouveau.",
+      "gone": "Ce compte ne peut plus être restauré."
+    },
+    "oauth": {
+      "loading": "Connexion en cours…",
+      "denied": "Connexion annulée.",
+      "invalidState": "La session a expiré. Réessaie.",
+      "missingParams": "La réponse du service de connexion est incomplète. Réessaie.",
+      "failed": "Le service de connexion a renvoyé une erreur. Réessaie.",
+      "missingToken": "La connexion n'a pas abouti. Réessaie.",
+      "profileFailed": "Impossible de charger ton profil. Réessaie.",
+      "accountExists": "Un compte existe déjà avec cette adresse. Connecte-toi avec ton mot de passe, ou réinitialise-le si tu ne l'as plus.",
+      "resetPassword": "Réinitialiser le mot de passe",
+      "generic": "La connexion a échoué. Réessaie."
+    }
   }
 }

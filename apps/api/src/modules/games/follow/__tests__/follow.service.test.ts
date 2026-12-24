@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { db, games, genres, gameGenres, users, userFollowedGames } from "@nextquest/db";
 import { eq } from "drizzle-orm";
 import { followGame, unfollowGame, listFollowedGames } from "../follow.service.js";
@@ -47,6 +47,11 @@ async function seedUser() {
 }
 
 beforeEach(cleanup);
+
+// Le jeu "upcoming" laisse en base serait compte par les tests du rafraichissement.
+afterAll(async () => {
+  await db.delete(games).where(eq(games.igdbId, TEST_IGDB_ID));
+});
 
 describe("follow.service", () => {
   it("followGame hydrate, insere le suivi et renvoie le DTO complet", async () => {

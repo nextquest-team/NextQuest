@@ -11,8 +11,10 @@ import {
   linkSteamAccount,
   unlinkSteamAccount,
   getSteamConnection,
-  importSteamLibrary,
 } from "../steam.service.js";
+import { importLibrary } from "../../core/library-import.service.js";
+import { steamAdapter } from "../steam.adapter.js";
+import type { SteamOwnedGame } from "../steam.client.js";
 
 async function cleanup() {
   await db.delete(userGames);
@@ -31,6 +33,17 @@ async function createUser() {
     })
     .returning({ id: users.id });
   return u.id;
+}
+
+// Les tests partent de la forme Steam et passent par l'adaptateur, comme la route.
+async function importSteamLibrary(userId: string, owned: SteamOwnedGame[]) {
+  const items = owned.map((g) => ({
+    externalId: String(g.appid),
+    name: g.name,
+    platformCode: "pc",
+    playtimeMinutes: g.playtimeMinutes,
+  }));
+  return (await importLibrary(userId, steamAdapter, items)).imported;
 }
 
 beforeEach(cleanup);

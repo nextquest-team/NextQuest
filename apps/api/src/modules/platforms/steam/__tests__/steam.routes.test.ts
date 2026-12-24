@@ -10,8 +10,9 @@ vi.mock("../steam.client.js", () => ({
   getOwnedGames: vi.fn(),
   getPlayerSummary: vi.fn(),
 }));
-vi.mock("../../../games/igdb/igdb.service.js", () => ({
-  enrichGames: vi.fn().mockResolvedValue({ scanned: 0, mapped: 0, enriched: 0, notFound: 0, failed: 0 }),
+// Frontiere : la file de jobs (Redis/BullMQ). Le suivi de progression reste reel.
+vi.mock("../../../../lib/jobs/igdb-enrich.queue.js", () => ({
+  enqueueIgdbEnrich: vi.fn().mockResolvedValue(undefined),
 }));
 
 import Fastify from "fastify";
@@ -25,14 +26,14 @@ import { steamRoutes } from "../steam.routes.js";
 import { verifySteamAssertion } from "../steam.openid.js";
 import { getOwnedGames, getPlayerSummary } from "../steam.client.js";
 import { linkSteamAccount } from "../steam.service.js";
-import * as igdbService from "../../../games/igdb/igdb.service.js";
-import { markEnrichStart } from "../../../games/igdb/enrich-progress.js";
 import { signAccessToken } from "../../../../lib/access-token.js";
+import { enqueueIgdbEnrich } from "../../../../lib/jobs/igdb-enrich.queue.js";
+import { markEnrichStart, readEnrichProgress } from "../../../games/igdb/enrich-progress.js";
 
 const mockedVerify = vi.mocked(verifySteamAssertion);
 const mockedGetOwnedGames = vi.mocked(getOwnedGames);
 const mockedGetPlayerSummary = vi.mocked(getPlayerSummary);
-const mockedEnrichGames = vi.mocked(igdbService.enrichGames);
+const mockedEnqueue = vi.mocked(enqueueIgdbEnrich);
 
 async function buildApp() {
   const app = Fastify();
@@ -270,7 +271,7 @@ describe("POST /api/platforms/steam/import", () => {
     expect(res.statusCode).toBe(502);
   });
 
-  it("declenche l'enrichissement IGDB en fire-and-forget apres import", async () => {
+  it("met l'enrichissement IGDB en file (avec les recos) apres import", async () => {
     const app = await buildApp();
     const { userId, token } = await createUserAndToken(app);
     await linkSteamAccount(userId, "76561198000000000", "Gaben");
@@ -285,7 +286,51 @@ describe("POST /api/platforms/steam/import", () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(mockedEnrichGames).toHaveBeenCalledWith({ userId });
+    expect(mockedEnqueue).toHaveBeenCalledWith(userId, { thenRecommend: true });
+  });
+
+  it("ecrase un ancien etat done par running avant d'enfiler (la modale ne se ferme pas)", async () => {
+    const app = await buildApp();
+    const { userId, token } = await createUserAndToken(app);
+    await linkSteamAccount(userId, "76561198000000000", "Gaben");
+    mockedGetOwnedGames.mockResolvedValue([
+      { appid: 570, name: "Dota 2", playtimeMinutes: 1200 },
+    ]);
+    const oldRun = await markEnrichStart(userId, ["g1"]);
+    const { markEnrichDone } = await import("../../../games/igdb/enrich-progress.js");
+    await markEnrichDone(userId, oldRun);
+
+    await app.inject({
+      method: "POST",
+      url: "/api/platforms/steam/import",
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+    const progress = await readEnrichProgress(userId);
+    expect(progress?.status).toBe("running");
+    expect(progress?.runId).not.toBe(oldRun);
+  });
+
+  it("repond 200 et importe meme si l'enfilement echoue", async () => {
+    const app = await buildApp();
+    const { userId, token } = await createUserAndToken(app);
+    await linkSteamAccount(userId, "76561198000000000", "Gaben");
+    mockedGetOwnedGames.mockResolvedValue([
+      { appid: 570, name: "Dota 2", playtimeMinutes: 1200 },
+    ]);
+    mockedEnqueue.mockRejectedValueOnce(new Error("Redis down"));
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/platforms/steam/import",
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ imported: 1 });
+    // Aucun job ne cloturera l'etat pose avant l'enfilement : la route doit le
+    // clore elle-meme, sinon la modale du front tourne jusqu'a l'expiration.
+    expect((await readEnrichProgress(userId))?.status).toBe("done");
   });
 });
 

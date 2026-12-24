@@ -15,6 +15,7 @@ import { oauthRoutes } from '../src/modules/auth/oauth/oauth.routes.js'
 import { usersRoutes } from '../src/modules/users/users.routes.js'
 import { avatarRoutes } from '../src/modules/users/avatar.routes.js'
 import { accountDeletionRoutes } from '../src/modules/users/account-deletion.routes.js'
+import { platformServicesRoutes } from '../src/modules/platforms/core/platforms.routes.js'
 import { publicProfileRoutes } from '../src/modules/users/public-profile.routes.js'
 import { steamRoutes } from '../src/modules/platforms/steam/steam.routes.js'
 import { collectionRoutes } from '../src/modules/collection/collection.routes.js'
@@ -50,6 +51,7 @@ async function main() {
   await app.register(accountDeletionRoutes, { prefix: '/api' })
   await app.register(publicProfileRoutes, { prefix: '/api' })
   await app.register(steamRoutes, { prefix: '/api' })
+  await app.register(platformServicesRoutes, { prefix: '/api' })
   await app.register(collectionRoutes, { prefix: '/api' })
   await app.register(recommendationsRoutes, { prefix: '/api' })
   await app.register(igdbRoutes, { prefix: '/api' })

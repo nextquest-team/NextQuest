@@ -320,6 +320,8 @@
 
 **SDK Expo 58 et fin des alertes tar** -- L'app mobile passe du SDK 52 au 58 (react-native 0.88.2, React 19.3) : react-native 0.86 tournait hors SDK depuis une montée isolée de Dependabot, et `main` pointait vers `expo-router`, absent. `tar` passe en 8.x pour son seul parent `@mapbox/node-pre-gyp` (n'utilise que `extract`/`create`, build CJS conservé), prouvé par le build Nitro. `@vue/test-utils` 2.6 sort glob de la plage vulnérable. Restent 2 avis modérés sur glob, sans correctif hors majeure, suivis dans l'issue de l'audit quotidien.
 
+---
+
 ## 18 decembre 2026
 
 **Timeline : filtres côté API (TIM-02, TIM-03, TIM-05)** -- `GET /games/upcoming` accepte `genre`, `platform`, `company` (ids IGDB, répétables, « au moins un ») et une période `from` / `to`. Les filtres partent dans la requête IGDB, pas en mémoire : la pagination reste juste. Chaque jeu porte ses studios et éditeurs (`companies`), d'où une clé de cache `v3`.
@@ -345,3 +347,9 @@
 **OAuth** -- Microsoft n'est jamais considere verifie (faille nOAuth : `mail` et `userPrincipalName` ne prouvent rien en multi-tenant), Google l'est si `verified_email` vaut `true`. Un profil n'est lie par email a un compte local, ou ne recoit un restore token, que si l'email est verifie des deux cotes, sinon `error=account_exists`. La migration 0015 repasse en non verifies les comptes Microsoft existants. Toutes les erreurs du callback redirigent vers `/auth/callback`, et lier un provider a un compte en grace est refuse en 403 (#118).
 
 **Limites assumees** -- Le mot-cle (pseudo) n'est pas une re-authentification : la securite d'une suppression sans mot de passe vient de l'email de demande et de la grace de 30 jours. Si Redis est en panne, les jetons d'acces deja emis restent acceptes 15 min au plus. Les emails sont compares a la casse pres.
+
+**Plateformes externes : etude de faisabilite** -- PSN n'a pas d'API officielle : import via la librairie communautaire `psn-api` (jeton colle par le joueur, consentement explicite, seul le refresh token est garde, chiffre). Xbox : connexion Microsoft officielle, a confirmer par un essai. Epic et Nintendo : aucune API ouverte, seulement de la retro-ingenierie, donc ajout manuel par la recherche IGDB.
+
+**Pattern Adapter + Registry pour les plateformes** -- Chaque plateforme implemente `PlatformAdapter` (recuperer la bibliotheque, rapprocher les jeux, statut initial) et s'enregistre dans un registre. L'import commun ne connait que l'interface : ajouter PSN ou Xbox revient a ecrire un adaptateur. Steam est passe le premier, sans changer son contrat HTTP.
+
+**File de jobs BullMQ (#68)** -- L'enrichissement IGDB quitte le fire-and-forget pour une file sur le Redis existant : jobs persistes, 3 essais avec backoff, worker dans un processus separe. Deduplication par utilisateur tant que le job attend ; la cle est retiree au demarrage pour ne jamais perdre un jeu ajoute pendant l'execution. Limite connue : un seul worker a la fois (limite IGDB globale), un limiteur partage viendra si on en lance plusieurs.

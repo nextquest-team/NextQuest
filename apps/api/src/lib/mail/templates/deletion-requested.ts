@@ -12,8 +12,8 @@ function day(date: Date): string {
 
 export const deletionRequested = {
   fr: ({ purgeAfter, loginLink }: DeletionRequestedData): RenderedMail => {
-    const intro = `Ta demande de suppression de compte NextQuest est enregistree. Tes donnees seront definitivement effacees apres le ${day(purgeAfter)}.`;
-    const restore = "Tu peux annuler d'ici la en te reconnectant.";
+    const intro = `Ta demande de suppression de compte NextQuest est enregistrée. Tes données seront définitivement effacées après le ${day(purgeAfter)}.`;
+    const restore = "Tu peux annuler d'ici là en te reconnectant.";
     return {
       subject: "Suppression de ton compte NextQuest",
       text: `${intro}\n\n${restore}\n${loginLink}`,

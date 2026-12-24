@@ -6,15 +6,15 @@ export interface PasswordChangedData {
 
 export const passwordChanged = {
   fr: ({ resetLink }: PasswordChangedData): RenderedMail => {
-    const intro = "Le mot de passe de ton compte NextQuest vient d'etre modifie et toutes tes sessions ont ete deconnectees.";
-    const warn = "Si ce n'etait pas toi, reinitialise-le immediatement :";
+    const intro = "Le mot de passe de ton compte NextQuest vient d'être modifié et toutes tes sessions ont été déconnectées.";
+    const warn = "Si ce n'était pas toi, réinitialise-le immédiatement :";
     return {
-      subject: "Ton mot de passe a ete modifie",
+      subject: "Ton mot de passe a été modifié",
       text: `${intro}\n\n${warn}\n${resetLink}`,
       html: htmlLayout({
-        title: "Ton mot de passe a ete modifie",
+        title: "Ton mot de passe a été modifié",
         paragraphs: [intro, warn],
-        action: { label: "Reinitialiser mon mot de passe", url: resetLink },
+        action: { label: "Réinitialiser mon mot de passe", url: resetLink },
       }),
     };
   },

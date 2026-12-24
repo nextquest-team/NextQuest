@@ -37,9 +37,9 @@ describe("sendTemplate", () => {
 
   it.each([
     ["auth.password-reset", { link, ttlMinutes: 30 }, "30"],
-    ["auth.password-changed", { resetLink: link }, "modifie"],
+    ["auth.password-changed", { resetLink: link }, "modifié"],
     ["account.deletion-requested", { purgeAfter: new Date("2027-03-05T10:00:00Z"), loginLink: link }, "2027-03-05"],
-    ["account.deleted", {}, "supprimes"],
+    ["account.deleted", {}, "supprimés"],
   ] as const)("le gabarit %s se rend en fr et contient ses donnees", async (name, data, expected) => {
     await sendTemplate(name, { to: "a@example.test", locale: "fr" }, data as never);
     const mail = transport.sent[0]!;

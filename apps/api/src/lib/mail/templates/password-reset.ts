@@ -7,13 +7,13 @@ export interface PasswordResetData {
 
 export const passwordReset = {
   fr: ({ link, ttlMinutes }: PasswordResetData): RenderedMail => {
-    const intro = `Tu as demande a reinitialiser ton mot de passe NextQuest. Ce lien est valable ${ttlMinutes} minutes et ne peut servir qu'une fois.`;
-    const footer = "Si tu n'es pas a l'origine de cette demande, ignore ce message : ton mot de passe reste inchange.";
+    const intro = `Tu as demandé à réinitialiser ton mot de passe NextQuest. Ce lien est valable ${ttlMinutes} minutes et ne peut servir qu'une fois.`;
+    const footer = "Si tu n'es pas à l'origine de cette demande, ignore ce message : ton mot de passe reste inchangé.";
     return {
-      subject: "Reinitialisation de ton mot de passe",
+      subject: "Réinitialisation de ton mot de passe",
       text: `${intro}\n\n${link}\n\n${footer}`,
       html: htmlLayout({
-        title: "Reinitialisation de ton mot de passe",
+        title: "Réinitialisation de ton mot de passe",
         paragraphs: [intro],
         action: { label: "Choisir un nouveau mot de passe", url: link },
         footer,

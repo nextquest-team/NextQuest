@@ -7,8 +7,8 @@ export interface VerifyEmailData {
 // Aucune donnee saisie par l'utilisateur dans les gabarits d'authentification : salutation generique.
 export const verifyEmail = {
   fr: ({ link }: VerifyEmailData): RenderedMail => {
-    const intro = "Bienvenue sur NextQuest. Confirme ton adresse email pour finir la creation de ton compte.";
-    const footer = "Si tu n'es pas a l'origine de cette inscription, ignore simplement ce message.";
+    const intro = "Bienvenue sur NextQuest. Confirme ton adresse email pour finir la création de ton compte.";
+    const footer = "Si tu n'es pas à l'origine de cette inscription, ignore simplement ce message.";
     return {
       subject: "Confirme ton adresse email",
       text: `${intro}\n\n${link}\n\n${footer}`,
